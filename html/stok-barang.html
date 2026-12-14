@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stok Barang - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; }
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+      font-weight: 600;
+    }
+    .nav-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .nav-link:hover { background: #1e293b; color: #ffffff; }
+    .nav-link.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+    .content-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .btn-menu {
+      display: none;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #475569; }
+    .btn-logout {
+      padding: 7px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    main {
+      padding: 24px;
+      width: 100%;
+      max-width: none;
+      display: grid;
+      gap: 20px;
+    }
+    .box {
+      width: 100%;
+      background: #ffffff;
+      padding: 18px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    h2 { margin: 0 0 14px; font-size: 17px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .hint { display: block; font-size: 11px; color: #64748b; margin-top: 4px; }
+    input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn-primary {
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 9px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+    .btn-edit { border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8; }
+    .btn-hapus { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
+
+    .pesan { font-size: 13px; margin-top: 10px; min-height: 18px; color: #0f766e; }
+    .pesan.error { color: #dc2626; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .aksi { display: flex; gap: 6px; }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-menu { display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        UD Berkah Bunda
+        <span>Sistem Distributor</span>
+      </div>
+      <nav class="nav-group">
+        <a href="./dashboard.html" class="nav-link">Dashboard</a>
+        <div class="nav-label">Master Data</div>
+        <a href="./stok-barang.html" class="nav-link active">Stok Barang</a>
+        <a href="./suplier.html" class="nav-link">Daftar Suplier</a>
+        <a href="./buyer.html" class="nav-link">Daftar Buyer</a>
+        <a href="./perusahaan-penjual.html" class="nav-link">Perusahaan Penjual</a>
+        <div class="nav-label">Transaksi & Cicilan</div>
+        <a href="./pembelian.html" class="nav-link">Pembelian (Kulakan)</a>
+        <a href="./cicilan-suplier.html" class="nav-link">Hutang & Cicilan Suplier</a>
+        <a href="./penjualan.html" class="nav-link">Penjualan</a>
+        <a href="./cicilan-buyer.html" class="nav-link">Piutang & Cicilan Buyer</a>
+        <div class="nav-label">Laporan & Cetak</div>
+        <a href="./rekap-keuntungan.html" class="nav-link">Rekap Keuntungan</a>
+        <a href="./cetak-pdf.html" class="nav-link">Cetak PDF</a>
+      </nav>
+    </aside>
+
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="btn-menu" type="button" aria-label="Buka menu">☰</button>
+          <strong>Master Stok Barang</strong>
+        </div>
+        <div class="user-info">
+          <span id="info-user">Memuat user...</span>
+          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="box">
+          <h2 id="judul-form">Tambah Barang Baru</h2>
+          <form id="form-barang">
+            <input type="hidden" id="barang-id" />
+            <div class="form-grid">
+              <div>
+                <label for="kode-barang">Kode Barang</label>
+                <input id="kode-barang" type="text" placeholder="BRG-0001" />
+              </div>
+              <div>
+                <label for="nama-barang">Nama Barang *</label>
+                <input id="nama-barang" type="text" required placeholder="Garam Meja / Terigu / Minyak" />
+              </div>
+              <div>
+                <label for="satuan">Satuan Dasar</label>
+                <input id="satuan" type="text" value="Pcs" placeholder="Pcs, kg, mili, liter" />
+                <span class="hint">Satuan dasar: Pcs, kg, mili, liter, dll.</span>
+              </div>
+              <div>
+                <label for="satuan-besar">Satuan Besar / Banyak</label>
+                <input id="satuan-besar" type="text" placeholder="pak, karung, karton, box" />
+                <span class="hint">Kosongkan bila tidak ada satuan besar</span>
+              </div>
+              <div>
+                <label for="isi-per-box">Isi per Satuan Besar</label>
+                <input id="isi-per-box" type="number" min="1" step="any" value="1" />
+                <span class="hint">Jumlah satuan dasar dalam 1 satuan besar</span>
+              </div>
+              <div>
+                <label for="jumlah-stok">Stok Awal (Satuan Dasar)</label>
+                <input id="jumlah-stok" type="number" min="0" step="any" value="0" />
+              </div>
+              <div>
+                <label for="harga-beli-box">Harga Beli / Satuan Besar</label>
+                <input id="harga-beli-box" type="number" min="0" step="any" value="0" />
+                <span class="hint">Harga beli per pak / karung / karton / box</span>
+              </div>
+              <div>
+                <label for="harga-beli">Modal / Satuan Dasar</label>
+                <input id="harga-beli" type="number" min="0" step="any" value="0" />
+                <span class="hint">Modal per Pcs / kg / mili / liter</span>
+              </div>
+              <div>
+                <label for="harga-jual">Harga Jual / Satuan Dasar</label>
+                <input id="harga-jual" type="number" min="0" step="any" value="0" />
+                <span class="hint">Harga jual per Pcs / kg / mili / liter</span>
+              </div>
+            </div>
+            <button id="btn-simpan" class="btn-primary" type="submit">Simpan Barang</button>
+            <button id="btn-batal" class="btn-secondary" type="button" style="display:none;">Batal Edit</button>
+            <div id="pesan-form" class="pesan"></div>
+          </form>
+        </section>
+
+        <section class="box">
+          <h2>Daftar Stok Barang Aktif</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Nama Barang</th>
+                  <th>Satuan Dasar</th>
+                  <th>Satuan Besar</th>
+                  <th>Isi / Satuan Besar</th>
+                  <th>Harga / Satuan Besar</th>
+                  <th>Modal / Satuan Dasar</th>
+                  <th>Harga Jual / Satuan Dasar</th>
+                  <th>Stok</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-barang">
+                <tr><td colspan="10">Memuat data...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+  </script>
+  <script type="module" src="../js/stok-barang.js"></script>
+</body>
+</html>

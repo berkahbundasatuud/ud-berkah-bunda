@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penjualan - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; }
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+      font-weight: 600;
+    }
+    .nav-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .nav-link:hover { background: #1e293b; color: #ffffff; }
+    .nav-link.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+    .content-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .btn-menu {
+      display: none;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #475569; }
+    .btn-logout {
+      padding: 7px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    main {
+      padding: 24px;
+      width: 100%;
+      max-width: none;
+      display: grid;
+      gap: 20px;
+    }
+
+    .box-form {
+      width: 100%;
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .box-form.mode-susul {
+      border: 2px solid #d97706;
+      background: #fffbeb;
+    }
+
+    .box-dgv {
+      width: 100%;
+      background: #f8fafc;
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid #94a3b8;
+    }
+    .dgv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .badge-dgv {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    h2 { margin: 0 0 14px; font-size: 17px; }
+    h3 { margin: 18px 0 10px; font-size: 15px; color: #0f172a; }
+
+    .banner-susul {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .banner-susul.aktif { display: flex; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .item-bar {
+      display: grid;
+      grid-template-columns: 2.3fr 1.1fr 1fr 1.1fr 1.2fr auto;
+      gap: 10px;
+      align-items: end;
+      background: #f0f9ff;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #bae6fd;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .hint { display: block; font-size: 11px; color: #64748b; margin-top: 3px; }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+    }
+
+    .search-box-wrap { position: relative; }
+    .search-results {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 240px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #2563eb;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      z-index: 40;
+    }
+    .search-results.open { display: block; }
+    .search-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .search-item:last-child { border-bottom: 0; }
+    .search-item:hover { background: #eff6ff; }
+    .search-item-meta { font-size: 11px; color: #475569; white-space: nowrap; }
+    .search-empty { padding: 10px 12px; font-size: 12px; color: #64748b; }
+
+    .btn-primary {
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 8px 12px;
+      border: 1px solid #b45309;
+      border-radius: 8px;
+      background: #fff;
+      color: #78350f;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-add {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+    .btn-detail { border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+    .btn-susul { border: 1px solid #f59e0b; background: #fef3c7; color: #92400e; font-weight: 600; }
+    .btn-hapus { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
+    .aksi { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .ringkasan-nota {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      border-radius: 8px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+    .pesan { font-size: 13px; margin-top: 10px; min-height: 18px; color: #0f766e; font-weight: 600; }
+    .pesan.error { color: #dc2626; }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th {
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eff6ff; }
+
+    @media (max-width: 900px) {
+      .item-bar { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-menu { display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        UD Berkah Bunda
+        <span>Sistem Distributor</span>
+      </div>
+      <nav class="nav-group">
+        <a href="./dashboard.html" class="nav-link">Dashboard</a>
+        <div class="nav-label">Master Data</div>
+        <a href="./stok-barang.html" class="nav-link">Stok Barang</a>
+        <a href="./suplier.html" class="nav-link">Daftar Suplier</a>
+        <a href="./buyer.html" class="nav-link">Daftar Buyer</a>
+        <a href="./perusahaan-penjual.html" class="nav-link">Perusahaan Penjual</a>
+        <div class="nav-label">Transaksi & Cicilan</div>
+        <a href="./pembelian.html" class="nav-link">Pembelian (Kulakan)</a>
+        <a href="./cicilan-suplier.html" class="nav-link">Hutang & Cicilan Suplier</a>
+        <a href="./penjualan.html" class="nav-link active">Penjualan</a>
+        <a href="./cicilan-buyer.html" class="nav-link">Piutang & Cicilan Buyer</a>
+        <div class="nav-label">Laporan & Cetak</div>
+        <a href="./rekap-keuntungan.html" class="nav-link">Rekap Keuntungan</a>
+        <a href="./cetak-pdf.html" class="nav-link">Cetak PDF</a>
+      </nav>
+    </aside>
+
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="btn-menu" type="button" aria-label="Buka menu">☰</button>
+          <strong>Penjualan</strong>
+        </div>
+        <div class="user-info">
+          <span id="info-user">Memuat user...</span>
+          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="panel-form" class="box-form">
+          <h2 id="judul-form">Input Nota Penjualan Baru</h2>
+
+          <div id="banner-susul" class="banner-susul">
+            <span id="teks-banner-susul">Mode Tambah Item Tertinggal ke Faktur Penjualan</span>
+            <button id="btn-batal-susul" class="btn-secondary" type="button">Faktur Baru</button>
+          </div>
+
+          <form id="form-penjualan">
+            <div class="form-grid">
+              <div>
+                <label for="perusahaan-id">Perusahaan Penjual *</label>
+                <select id="perusahaan-id" required>
+                  <option value="">-- Pilih Perusahaan Penjual --</option>
+                </select>
+              </div>
+              <div>
+                <label for="buyer-id">Buyer *</label>
+                <select id="buyer-id" required>
+                  <option value="">-- Pilih Buyer --</option>
+                </select>
+              </div>
+              <div>
+                <label for="no-faktur">No. Faktur / Nota (Otomatis)</label>
+                <input id="no-faktur" type="text" placeholder="JL-20261213-01" />
+                <span class="hint">Terisi otomatis, bisa diedit manual</span>
+              </div>
+              <div>
+                <label for="tanggal-jual">Tanggal Jual *</label>
+                <input id="tanggal-jual" type="date" required />
+              </div>
+              <div>
+                <label for="jumlah-bayar">Dibayar / DP Awal (Rp)</label>
+                <input id="jumlah-bayar" type="number" min="0" step="any" value="0" />
+                <span class="hint">Isi 0 jika piutang/tempo penuh</span>
+              </div>
+              <div>
+                <label for="catatan">Catatan</label>
+                <input id="catatan" type="text" placeholder="Opsional" />
+              </div>
+            </div>
+
+            <h3>Tambah Item Barang</h3>
+            <div class="item-bar">
+              <div class="search-box-wrap">
+                <label for="cari-barang">Cari Barang (Kode / Nama)</label>
+                <input
+                  id="cari-barang"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Ketik kode atau nama barang..."
+                />
+                <input id="pilih-barang" type="hidden" />
+                <div id="hasil-cari-barang" class="search-results"></div>
+                <span id="info-stok-barang" class="hint">Stok tersedia: -</span>
+              </div>
+              <div>
+                <label for="satuan-jual">Satuan Jual</label>
+                <select id="satuan-jual">
+                  <option value="dasar">-- Pilih Barang --</option>
+                </select>
+                <span id="info-isi-box" class="hint">Mengikuti satuan barang</span>
+              </div>
+              <div>
+                <label for="jumlah-jual">Jumlah</label>
+                <input id="jumlah-jual" type="number" min="1" step="any" value="1" />
+                <span id="info-total-pcs" class="hint">Total keluar: 1</span>
+              </div>
+              <div>
+                <label for="harga-jual-item">Harga Jual / Satuan (Rp)</label>
+                <input id="harga-jual-item" type="number" min="0" step="any" value="0" />
+                <span id="info-harga-pcs" class="hint">Harga/satuan dasar: Rp 0</span>
+              </div>
+              <div>
+                <label>Subtotal Item</label>
+                <div id="preview-subtotal" style="padding: 9px 0; font-weight: 700;">Rp 0</div>
+              </div>
+              <div>
+                <button id="btn-tambah-item" class="btn-add" type="button">+ Tambah</button>
+              </div>
+            </div>
+
+            <div class="box-dgv" style="padding: 14px; margin-top: 8px;">
+              <div class="dgv-header" style="margin-bottom: 8px;">
+                <strong style="font-size: 14px;">Grid Item Nota Penjualan (Keranjang)</strong>
+                <span class="badge-dgv">DGV Detail Item</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Barang</th>
+                      <th>Satuan</th>
+                      <th>Jumlah</th>
+                      <th>Total Keluar</th>
+                      <th>Harga / Satuan</th>
+                      <th>Subtotal</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabel-keranjang">
+                    <tr><td colspan="7">Belum ada item ditambahkan.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="ringkasan-nota">
+              <div>
+                <strong>Total Tagihan:</strong> <span id="ringkasan-total">Rp 0</span> &nbsp;|&nbsp;
+                <strong>Dibayar:</strong> <span id="ringkasan-bayar">Rp 0</span> &nbsp;|&nbsp;
+                <strong>Sisa Piutang:</strong> <span id="ringkasan-sisa">Rp 0</span>
+              </div>
+              <button id="btn-simpan-nota" class="btn-primary" type="submit">Simpan Nota Penjualan</button>
+            </div>
+
+            <div id="pesan-form" class="pesan"></div>
+          </form>
+        </section>
+
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2 style="margin: 0;">Riwayat Nota Penjualan Aktif</h2>
+            <span class="badge-dgv">DGV Daftar Faktur</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>No. Faktur</th>
+                  <th>Perusahaan Penjual</th>
+                  <th>Buyer</th>
+                  <th>Total Tagihan</th>
+                  <th>Terbayar</th>
+                  <th>Sisa Piutang</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-riwayat">
+                <tr><td colspan="9">Memuat riwayat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-rincian" class="box-dgv" style="display:none;">
+          <div class="dgv-header">
+            <div>
+              <h2 id="judul-rincian" style="margin: 0;">Rincian Barang Faktur Penjualan</h2>
+              <small id="subjudul-rincian" style="color: #475569;"></small>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <span class="badge-dgv">DGV Isi Faktur</span>
+              <button id="btn-tutup-rincian" class="btn-secondary" type="button">Tutup</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Nama Barang</th>
+                  <th>Satuan</th>
+                  <th>Jumlah</th>
+                  <th>Total Keluar</th>
+                  <th>Harga / Satuan</th>
+                  <th>Subtotal</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-rincian">
+                <tr><td colspan="8">Pilih faktur untuk melihat rincian.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+  </script>
+  <script type="module" src="../js/penjualan.js"></script>
+</body>
+</html>

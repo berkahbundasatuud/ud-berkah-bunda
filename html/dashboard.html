@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; }
+
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+      font-weight: 600;
+    }
+    .nav-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-link:hover { background: #1e293b; color: #ffffff; }
+    .nav-link.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+    .content-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .btn-menu {
+      display: none;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #475569; }
+    .btn-logout {
+      padding: 7px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-logout:hover { background: #f1f5f9; }
+
+    main {
+      padding: 24px;
+      width: 100%;
+      max-width: none;
+      display: grid;
+      gap: 20px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .summary-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .summary-label { font-size: 12px; color: #475569; font-weight: 600; }
+    .summary-value { font-size: 20px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+    .summary-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .val-belanja { color: #b91c1c; }
+    .val-penjualan { color: #1d4ed8; }
+    .val-untung { color: #0f766e; }
+    .val-aset { color: #7c3aed; }
+
+    .box-dgv {
+      width: 100%;
+      background: #f8fafc;
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid #94a3b8;
+    }
+    .dgv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .badge-dgv {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    h2 { margin: 0; font-size: 17px; }
+    h3 { margin: 0 0 8px; font-size: 14px; color: #0f172a; }
+
+    /* Grid Diagram Batang & Donat */
+    .charts-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .chart-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .chart-sub {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 10px;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+    .chart-canvas-wrap { width: 100%; overflow-x: auto; }
+    svg.bar-chart { width: 100%; min-width: 420px; height: 245px; display: block; }
+    svg.donut-chart { width: 100%; max-width: 440px; height: 225px; display: block; margin: 0 auto; }
+    svg.line-chart { width: 100%; min-width: 560px; height: 255px; display: block; }
+
+    .donut-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12px;
+    }
+    .donut-stat-label { color: #64748b; font-size: 11px; }
+    .donut-stat-val { font-weight: 700; color: #0f172a; margin-top: 2px; }
+
+    input {
+      padding: 8px 11px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th {
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eff6ff; }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-menu { display: inline-block; }
+      .donut-breakdown { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        UD Berkah Bunda
+        <span>Sistem Distributor</span>
+      </div>
+
+      <nav class="nav-group">
+        <a href="./dashboard.html" class="nav-link active">Dashboard</a>
+
+        <div class="nav-label">Master Data</div>
+        <a href="./stok-barang.html" class="nav-link">Stok Barang</a>
+        <a href="./suplier.html" class="nav-link">Daftar Suplier</a>
+        <a href="./buyer.html" class="nav-link">Daftar Buyer</a>
+        <a href="./perusahaan-penjual.html" class="nav-link">Perusahaan Penjual</a>
+
+        <div class="nav-label">Transaksi & Cicilan</div>
+        <a href="./pembelian.html" class="nav-link">Pembelian (Kulakan)</a>
+        <a href="./cicilan-suplier.html" class="nav-link">Hutang & Cicilan Suplier</a>
+        <a href="./penjualan.html" class="nav-link">Penjualan</a>
+        <a href="./cicilan-buyer.html" class="nav-link">Piutang & Cicilan Buyer</a>
+<div class="nav-label">Laporan</div>
+        <a href="./rekap-keuntungan.html" class="nav-link">Rekap Keuntungan</a>
+        <a href="./cetak-pdf.html" class="nav-link">Cetak PDF</a>
+      </nav>
+    </aside>
+
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="btn-menu" type="button" aria-label="Buka menu">☰</button>
+          <strong>Dashboard Utama (Semua Data)</strong>
+        </div>
+        <div class="user-info">
+          <span id="info-user">Memuat user...</span>
+          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <main>
+        <!-- 4 RINGKASAN UTAMA -->
+        <section class="summary-grid">
+          <div class="summary-card">
+            <div class="summary-label">Jumlah Total Belanja ke Suplier</div>
+            <div id="val-total-belanja" class="summary-value val-belanja">Rp 0</div>
+            <div id="sub-total-belanja" class="summary-sub">Sisa hutang: Rp 0</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Jumlah Total Penjualan ke Buyer</div>
+            <div id="val-total-penjualan" class="summary-value val-penjualan">Rp 0</div>
+            <div id="sub-total-penjualan" class="summary-sub">Tagihan piutang tersisa: Rp 0</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Jumlah Margin Keuntungan</div>
+            <div id="val-margin-keuntungan" class="summary-value val-untung">Rp 0</div>
+            <div id="sub-margin-keuntungan" class="summary-sub">Margin: 0.0% dari modal</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Jumlah Aset (Stok Barang)</div>
+            <div id="val-jumlah-aset" class="summary-value val-aset">Rp 0</div>
+            <div id="sub-jumlah-aset" class="summary-sub">Total fisik: 0 pcs</div>
+          </div>
+        </section>
+
+        <!-- DIAGRAM BATANG & DIAGRAM DONAT -->
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2>Visualisasi Belanja, Penjualan, Modal, Keuntungan & Titip Nota</h2>
+            <span class="badge-dgv">Diagram Batang & Donat</span>
+          </div>
+
+          <div class="charts-two-col">
+            <!-- DIAGRAM BATANG -->
+            <div class="chart-card">
+              <h3>Diagram Batang: Belanja, Penjualan, Keuntungan & Aset</h3>
+              <div class="chart-sub">Perbandingan nominal keseluruhan dari data awal s/d akhir</div>
+              <div class="chart-canvas-wrap">
+                <svg id="diagram-batang" class="bar-chart" viewBox="0 0 520 245" role="img" aria-label="Diagram batang keuangan dan aset"></svg>
+              </div>
+            </div>
+
+            <!-- DIAGRAM DONAT -->
+            <div class="chart-card">
+              <h3>Diagram Donat: Komposisi Modal vs Keuntungan vs Titip Nota</h3>
+              <div class="chart-sub">Porsi modal barang terjual, laba jualan reguler, dan hasil selisih titip nota</div>
+              <div class="chart-canvas-wrap">
+                <svg id="diagram-donat" class="donut-chart" viewBox="0 0 440 225" role="img" aria-label="Diagram donat modal, keuntungan, dan titip nota"></svg>
+              </div>
+              <div class="donut-breakdown">
+                <div>
+                  <div class="donut-stat-label"><span class="legend-dot" style="background:#d97706;"></span> Modal Terjual</div>
+                  <div id="donat-val-modal" class="donut-stat-val">Rp 0</div>
+                </div>
+                <div>
+                  <div class="donut-stat-label"><span class="legend-dot" style="background:#2563eb;"></span> Laba Jualan</div>
+                  <div id="donat-val-laba-jual" class="donut-stat-val">Rp 0</div>
+                </div>
+                <div>
+                  <div class="donut-stat-label"><span class="legend-dot" style="background:#0f766e;"></span> Titip Nota</div>
+                  <div id="donat-val-titip-nota" class="donut-stat-val">Rp 0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DIAGRAM GARIS -->
+          <div class="chart-card">
+            <h3>Diagram Garis: Tren Penjualan, Modal & Keuntungan</h3>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-dot" style="background:#2563eb;"></span> Penjualan Barang</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#d97706;"></span> Modal Barang Terjual</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#0f766e;"></span> Keuntungan (Termasuk Titip Nota)</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <svg id="diagram-garis" class="line-chart" viewBox="0 0 820 255" role="img" aria-label="Diagram garis penjualan, modal, dan keuntungan"></svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- RINCIAN PERHITUNGAN MODAL, KEUNTUNGAN & TITIP NOTA -->
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2>Ringkasan Modal, Keuntungan, Titip Nota, Hutang & Piutang</h2>
+            <span class="badge-dgv">DGV Perhitungan Profit</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Komponen</th>
+                  <th>Keterangan</th>
+                  <th>Nominal / Nilai</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-komponen-profit">
+                <tr><td colspan="3">Memuat perhitungan...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- DGV STOK BARANG (ASET) -->
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2>Aset Stok Barang & Nilai Modal Tersedia</h2>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input id="cari-stok-dashboard" type="text" placeholder="Cari kode / nama barang..." style="width: 220px;" />
+              <span class="badge-dgv">DGV Stok Barang</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Nama Barang</th>
+                  <th>Stok (pcs)</th>
+                  <th>Stok (box)</th>
+                  <th>Modal / pcs</th>
+                  <th>Nilai Aset Stok</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-stok-dashboard">
+                <tr><td colspan="6">Memuat stok barang...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+    });
+  </script>
+  <script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

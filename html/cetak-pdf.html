@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cetak Laporan & Cetak Masal PDF - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; }
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+      font-weight: 600;
+    }
+    .nav-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .nav-link:hover { background: #1e293b; color: #ffffff; }
+    .nav-link.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+    .content-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .btn-menu {
+      display: none;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #475569; }
+    .btn-logout {
+      padding: 7px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    main {
+      padding: 24px;
+      width: 100%;
+      max-width: none;
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel-kontrol {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab-btn {
+      padding: 8px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .filter-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field-item { display: flex; flex-direction: column; gap: 4px; }
+    .field-item label { font-size: 12px; font-weight: 600; color: #334155; }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #ffffff;
+      min-width: 155px;
+    }
+
+    .aksi-cetak-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-cetak-satuan {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-cetak-masal {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-reset {
+      padding: 9px 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #container-lembar-cetak { display: grid; gap: 18px; }
+    .lembar-cetak {
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 12px;
+      padding: 24px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .kop-dokumen {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .kop-dokumen h1 { margin: 0; font-size: 18px; }
+    .kop-dokumen p { margin: 3px 0 0; font-size: 12.5px; color: #475569; }
+    .kop-meta { text-align: right; font-size: 12px; color: #334155; }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .strip-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    .strip-box small { display: block; font-size: 11px; color: #475569; font-weight: 600; }
+    .strip-box strong { display: block; font-size: 15px; margin-top: 3px; color: #0f172a; }
+
+    .surat-jalan-meta {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 8px 11px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    th {
+      background: #1e293b;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tr.row-total { background: #f1f5f9 !important; font-weight: 700; }
+
+    .ttd-grid {
+      display: none;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 32px;
+      margin-top: 20px;
+      text-align: center;
+      font-size: 12.5px;
+    }
+    .ttd-grid.tampil-ttd { display: grid; }
+    .ttd-space { height: 58px; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body { background: #ffffff; color: #000000; }
+      .sidebar, .topbar, .panel-kontrol, .btn-menu, .btn-logout { display: none !important; }
+      .content-wrap { width: 100%; }
+      main { padding: 0; gap: 0; }
+      #container-lembar-cetak { gap: 0; }
+      .lembar-cetak {
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        gap: 10px;
+      }
+      .lembar-cetak.page-break {
+        page-break-after: always;
+        break-after: page;
+      }
+      th {
+        background: #e2e8f0 !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-menu { display: inline-block; }
+      .kop-meta { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        UD Berkah Bunda
+        <span>Sistem Distributor</span>
+      </div>
+      <nav class="nav-group">
+        <a href="./dashboard.html" class="nav-link">Dashboard</a>
+        <div class="nav-label">Master Data</div>
+        <a href="./stok-barang.html" class="nav-link">Stok Barang</a>
+        <a href="./suplier.html" class="nav-link">Daftar Suplier</a>
+        <a href="./buyer.html" class="nav-link">Daftar Buyer</a>
+        <a href="./perusahaan-penjual.html" class="nav-link">Perusahaan Penjual</a>
+        <div class="nav-label">Transaksi & Cicilan</div>
+        <a href="./pembelian.html" class="nav-link">Pembelian (Kulakan)</a>
+        <a href="./cicilan-suplier.html" class="nav-link">Hutang & Cicilan Suplier</a>
+        <a href="./penjualan.html" class="nav-link">Penjualan</a>
+        <a href="./cicilan-buyer.html" class="nav-link">Piutang & Cicilan Buyer</a>
+        <div class="nav-label">Laporan & Cetak</div>
+        <a href="./rekap-keuntungan.html" class="nav-link">Rekap Keuntungan</a>
+        <a href="./cetak-pdf.html" class="nav-link active">Cetak PDF</a>
+      </nav>
+    </aside>
+
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="btn-menu" type="button" aria-label="Buka menu">☰</button>
+          <strong>Pusat Cetak & Cetak Masal PDF</strong>
+        </div>
+        <div class="user-info">
+          <span id="info-user">Memuat user...</span>
+          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="panel-kontrol">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" type="button" data-tab="stok">1. Data Stok Barang</button>
+            <button class="tab-btn" type="button" data-tab="pembelian">2. Data Pembelian (Per No. Faktur)</button>
+            <button class="tab-btn" type="button" data-tab="surat-jalan">3. Surat Jalan (Buyer & Perusahaan)</button>
+            <button class="tab-btn" type="button" data-tab="keuntungan">4. Modal, Penjualan & Keuntungan</button>
+            <button class="tab-btn" type="button" data-tab="piutang-suplier">5. Piutang / Hutang Suplier</button>
+            <button class="tab-btn" type="button" data-tab="piutang-buyer">6. Piutang Buyer</button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-fields">
+              <div id="wrap-faktur" class="field-item" style="display:none;">
+                <label for="filter-faktur">No. Faktur</label>
+                <select id="filter-faktur"><option value="">-- Semua No. Faktur --</option></select>
+              </div>
+              <div id="wrap-buyer" class="field-item" style="display:none;">
+                <label for="filter-buyer">Buyer</label>
+                <select id="filter-buyer"><option value="">-- Semua Buyer --</option></select>
+              </div>
+              <div id="wrap-suplier" class="field-item" style="display:none;">
+                <label for="filter-suplier">Suplier</label>
+                <select id="filter-suplier"><option value="">-- Semua Suplier --</option></select>
+              </div>
+              <div id="wrap-tanggal" class="field-item" style="display:none;">
+                <label for="filter-tanggal">Tanggal Transaksi</label>
+                <select id="filter-tanggal"><option value="">-- Semua Tanggal --</option></select>
+              </div>
+              <div id="wrap-perusahaan" class="field-item" style="display:none;">
+                <label for="filter-perusahaan">Perusahaan Penjual</label>
+                <select id="filter-perusahaan"><option value="">-- Semua Perusahaan --</option></select>
+              </div>
+              <div id="wrap-groupby" class="field-item" style="display:none;">
+                <label for="filter-groupby">Kelompok Cetak Masal</label>
+                <select id="filter-groupby">
+                  <option value="buyer">Per Buyer</option>
+                  <option value="suplier">Per Suplier</option>
+                  <option value="tanggal">Per Tanggal</option>
+                  <option value="perusahaan">Per Perusahaan Penjual</option>
+                </select>
+              </div>
+              <div id="wrap-tgl-dari" class="field-item" style="display:none;">
+                <label for="filter-tgl-dari">Dari Tanggal</label>
+                <input id="filter-tgl-dari" type="date" />
+              </div>
+              <div id="wrap-tgl-sampai" class="field-item" style="display:none;">
+                <label for="filter-tgl-sampai">Sampai Tanggal</label>
+                <input id="filter-tgl-sampai" type="date" />
+              </div>
+              <div class="field-item">
+                <label for="filter-cari">Cari</label>
+                <input id="filter-cari" type="text" placeholder="Kata kunci..." />
+              </div>
+              <div class="field-item">
+                <label>&nbsp;</label>
+                <button id="btn-reset" class="btn-reset" type="button">Reset</button>
+              </div>
+            </div>
+
+            <div class="aksi-cetak-group">
+              <button id="btn-cetak-satuan" class="btn-cetak-satuan" type="button">🖨 Cetak PDF</button>
+              <button id="btn-cetak-masal" class="btn-cetak-masal" type="button">📚 Cetak Masal PDF</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="container-lembar-cetak"></section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+  </script>
+  <script type="module" src="../js/cetak-pdf.js"></script>
+</body>
+</html>

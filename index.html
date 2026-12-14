@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p.sub { margin: 0 0 20px; font-size: 14px; color: #64748b; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 11px;
+      border: 0;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .pesan {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #dc2626;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Masuk UD Berkah Bunda</h1>
+    <p class="sub">Gunakan akun staff atau admin yang terdaftar</p>
+
+    <form id="form-login">
+      <label for="email">Email</label>
+      <input
+        id="email"
+        type="email"
+        required
+        placeholder="nama@toko.com"
+        autocomplete="email"
+      />
+
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        required
+        placeholder="••••••••"
+        autocomplete="current-password"
+      />
+
+      <button id="btn-login" type="submit">Masuk</button>
+      <div id="pesan-error" class="pesan" role="alert"></div>
+    </form>
+  </main>
+
+  <script type="module">
+    import { supabase } from './js/supabase-client.js';
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      window.location.replace('./html/dashboard.html');
+    }
+
+    const form = document.getElementById('form-login');
+    const btnLogin = document.getElementById('btn-login');
+    const pesanError = document.getElementById('pesan-error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      pesanError.textContent = '';
+      btnLogin.disabled = true;
+      btnLogin.textContent = 'Memproses...';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        pesanError.textContent = 'Login gagal: ' + error.message;
+        btnLogin.disabled = false;
+        btnLogin.textContent = 'Masuk';
+        return;
+      }
+
+      window.location.replace('./html/dashboard.html');
+    });
+  </script>
+</body>
+</html>

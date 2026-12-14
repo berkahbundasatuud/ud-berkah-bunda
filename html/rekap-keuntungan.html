@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap Keuntungan - UD Berkah Bunda</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #e2e8f0; color: #0f172a; }
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 245px;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .nav-group { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+      font-weight: 600;
+    }
+    .nav-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .nav-link:hover { background: #1e293b; color: #ffffff; }
+    .nav-link.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+    .content-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .btn-menu {
+      display: none;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #475569; }
+    .btn-logout {
+      padding: 7px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    main {
+      padding: 24px;
+      width: 100%;
+      max-width: none;
+      display: grid;
+      gap: 20px;
+    }
+
+    .toolbar-rekap {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .filter-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-right: 4px;
+    }
+    input, select {
+      padding: 8px 11px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+
+    .btn-primary {
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 8px 14px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-cetak {
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .summary-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .summary-label { font-size: 12px; color: #475569; font-weight: 600; }
+    .summary-value { font-size: 20px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+    .summary-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .val-hutang { color: #b91c1c; }
+    .val-piutang { color: #b45309; }
+    .val-untung { color: #0f766e; }
+
+    .box-dgv {
+      width: 100%;
+      background: #f8fafc;
+      padding: 18px;
+      border-radius: 12px;
+      border: 1px solid #94a3b8;
+    }
+    .dgv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .badge-dgv {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    h2 { margin: 0; font-size: 17px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th {
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eff6ff; }
+
+    .print-header {
+      display: none;
+    }
+
+    @media print {
+      body { background: #ffffff; color: #000000; }
+      .sidebar, .topbar, .no-print, .btn-menu, .btn-logout { display: none !important; }
+      .content-wrap { width: 100%; }
+      main { padding: 0; gap: 14px; }
+      .print-header {
+        display: block;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 10px;
+        margin-bottom: 8px;
+      }
+      .print-header h1 { margin: 0; font-size: 18px; }
+      .print-header p { margin: 4px 0 0; font-size: 12px; color: #334155; }
+      .summary-card, .box-dgv, .table-wrap {
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        break-inside: avoid;
+      }
+      th {
+        background: #e2e8f0 !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-menu { display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        UD Berkah Bunda
+        <span>Sistem Distributor</span>
+      </div>
+      <nav class="nav-group">
+        <a href="./dashboard.html" class="nav-link">Dashboard</a>
+        <div class="nav-label">Master Data</div>
+        <a href="./stok-barang.html" class="nav-link">Stok Barang</a>
+        <a href="./suplier.html" class="nav-link">Daftar Suplier</a>
+        <a href="./buyer.html" class="nav-link">Daftar Buyer</a>
+        <a href="./perusahaan-penjual.html" class="nav-link">Perusahaan Penjual</a>
+        <div class="nav-label">Transaksi & Cicilan</div>
+        <a href="./pembelian.html" class="nav-link">Pembelian (Kulakan)</a>
+        <a href="./cicilan-suplier.html" class="nav-link">Hutang & Cicilan Suplier</a>
+        <a href="./penjualan.html" class="nav-link">Penjualan</a>
+        <a href="./cicilan-buyer.html" class="nav-link">Piutang & Cicilan Buyer</a>
+<div class="nav-label">Laporan</div>
+        <a href="./rekap-keuntungan.html" class="nav-link">Rekap Keuntungan</a>
+        <a href="./cetak-pdf.html" class="nav-link">Cetak PDF</a>
+      </nav>
+    </aside>
+
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="btn-menu" type="button" aria-label="Buka menu">☰</button>
+          <strong>Rekap Keuntungan</strong>
+        </div>
+        <div class="user-info">
+          <span id="info-user">Memuat user...</span>
+          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <main>
+        <div class="print-header">
+          <h1>LAPORAN REKAP KEUNTUNGAN & STOK — UD BERKAH BUNDA</h1>
+          <p id="print-periode">Periode: Semua Tanggal</p>
+        </div>
+
+        <section class="toolbar-rekap no-print">
+          <div class="filter-group">
+            <div>
+              <label for="tgl-dari">Dari Tanggal</label>
+              <input id="tgl-dari" type="date" />
+            </div>
+            <div>
+              <label for="tgl-sampai">Sampai Tanggal</label>
+              <input id="tgl-sampai" type="date" />
+            </div>
+            <button id="btn-reset-filter" class="btn-secondary" type="button">Reset</button>
+          </div>
+          <div class="filter-group">
+            <button id="btn-cetak" class="btn-cetak" type="button">🖨 Cetak Laporan</button>
+          </div>
+        </section>
+
+        <!-- RINGKASAN UTAMA -->
+        <section class="summary-grid">
+          <div class="summary-card">
+            <div class="summary-label">Hutang Tersisa (Suplier)</div>
+            <div id="val-hutang-tersisa" class="summary-value val-hutang">Rp 0</div>
+            <div id="sub-hutang-tersisa" class="summary-sub">Dari 0 faktur aktif</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Tagihan ke Buyer (Sisa Piutang)</div>
+            <div id="val-tagihan-buyer" class="summary-value val-piutang">Rp 0</div>
+            <div id="sub-tagihan-buyer" class="summary-sub">Dari 0 nota aktif</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Selisih Titip Nota</div>
+            <div id="val-selisih-titip" class="summary-value val-untung">Rp 0</div>
+            <div class="summary-sub">Kelebihan bayar buyer di atas tagihan</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-label">Keuntungan & Margin dari Modal</div>
+            <div id="val-keuntungan-bersih" class="summary-value val-untung">Rp 0</div>
+            <div id="sub-margin-modal" class="summary-sub">Margin: 0% dari modal Rp 0</div>
+          </div>
+        </section>
+
+        <!-- RINCIAN PERHITUNGAN MODAL & MARGIN -->
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2>Ringkasan Pendapatan, Modal & Selisih Titip Nota</h2>
+            <span class="badge-dgv">DGV Perhitungan Profit</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Komponen</th>
+                  <th>Keterangan</th>
+                  <th>Nominal / Nilai</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-komponen-profit">
+                <tr><td colspan="3">Memuat perhitungan...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- DGV STOK BARANG -->
+        <section class="box-dgv">
+          <div class="dgv-header">
+            <h2>Stok Barang & Nilai Modal Tersedia</h2>
+            <div style="display: flex; gap: 8px; align-items: center;" class="no-print">
+              <input id="cari-stok-rekap" type="text" placeholder="Cari kode / nama barang..." style="width: 220px;" />
+              <span class="badge-dgv">DGV Stok Barang</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Nama Barang</th>
+                  <th>Stok (pcs)</th>
+                  <th>Stok (box)</th>
+                  <th>Modal / pcs</th>
+                  <th>Nilai Modal Stok</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-stok-rekap">
+                <tr><td colspan="6">Memuat stok barang...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+  </script>
+  <script type="module" src="../js/rekap-keuntungan.js"></script>
+</body>
+</html>
