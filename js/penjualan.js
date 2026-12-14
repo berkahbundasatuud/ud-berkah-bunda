@@ -20,11 +20,9 @@ const formatStatusBayar = (status) => {
   }
 };
 
-const user = await wajibLogin();
-if (user) {
-  document.getElementById('info-user').textContent = user.email;
-}
-document.getElementById('btn-logout').addEventListener('click', logoutUser);
+const elInfoUser = document.getElementById('info-user');
+const elBtnLogout = document.getElementById('btn-logout');
+if (elBtnLogout) elBtnLogout.addEventListener('click', logoutUser);
 
 const panelForm = document.getElementById('panel-form');
 const bannerSusul = document.getElementById('banner-susul');
@@ -73,10 +71,14 @@ let riwayatTergabung = [];
 let keranjang = [];
 let fakturAktifRincian = null;
 let noFakturDieditManual = false;
+let currentUser = null;
 
-tanggalInput.value = new Date().toISOString().slice(0, 10);
+if (tanggalInput && !tanggalInput.value) {
+  tanggalInput.value = new Date().toISOString().slice(0, 10);
+}
 
 function tampilPesan(teks, isError = false) {
+  if (!pesanEl) return;
   pesanEl.textContent = teks;
   pesanEl.className = isError ? 'pesan error' : 'pesan';
 }
@@ -567,7 +569,104 @@ function isiFormDariFaktur(fakturGroup) {
   panelForm.scrollIntoView({ behavior: 'smooth' });
 }
 
-tbodyRiwayat.addEventListener('click', (e) => {
+async function hapusFakturPenjualan(fakturGroup) {
+  if (!fakturGroup || !Array.isArray(fakturGroup.ids) || fakturGroup.ids.length === 0) return;
+
+  if (Number(fakturGroup.total_dibayar || 0) > 0) {
+    tampilPesan(
+      'Nota penjualan ini sudah memiliki pembayaran/cicilan. Hapus atau sesuaikan cicilan buyer terlebih dahulu.',
+      true
+    );
+    return;
+  }
+
+  const { data: cicilanRows, error: errCicilan } = await supabase
+    .from('cicilan_buyer')
+    .select('id')
+    .in('penjualan_id', fakturGroup.ids)
+    .limit(1);
+
+  if (!errCicilan && Array.isArray(cicilanRows) && cicilanRows.length > 0) {
+    tampilPesan(
+      'Nota penjualan ini sudah memiliki data cicilan buyer. Hapus atau sesuaikan cicilan buyer terlebih dahulu.',
+      true
+    );
+    return;
+  }
+
+  const labelNota = fakturGroup.no_nota || '(Tanpa No. Nota)';
+  const sisaPiutang = Math.max(
+    0,
+    Number(fakturGroup.total_tagihan || 0) - Number(fakturGroup.total_dibayar || 0)
+  );
+
+  const yakin = confirm(
+    `Hapus nota penjualan ${labelNota}?\n` +
+      `Buyer: ${fakturGroup.nama_buyer}\n` +
+      `Tanggal: ${fakturGroup.tanggal_jual}\n` +
+      `Total Tagihan: ${formatRupiah(fakturGroup.total_tagihan)} | Sisa Piutang: ${formatRupiah(sisaPiutang)}`
+  );
+  if (!yakin) return;
+
+  tampilPesan('Menghapus nota penjualan...');
+
+  let { error: errDetail } = await supabase
+    .from('detail_penjualan')
+    .update({
+      is_dihapus: true,
+      dihapus_pada: new Date().toISOString(),
+      dihapus_oleh: currentUser?.id || null,
+    })
+    .in('penjualan_id', fakturGroup.ids);
+
+  if (errDetail) {
+    const resDelDetail = await supabase
+      .from('detail_penjualan')
+      .delete()
+      .in('penjualan_id', fakturGroup.ids);
+    errDetail = resDelDetail.error;
+  }
+
+  if (errDetail) {
+    tampilPesan('Gagal menghapus rincian penjualan: ' + errDetail.message, true);
+    return;
+  }
+
+  const { error: errPenjualan } = await supabase
+    .from('penjualan')
+    .update({
+      is_dihapus: true,
+      dihapus_pada: new Date().toISOString(),
+      dihapus_oleh: currentUser?.id || null,
+    })
+    .in('id', fakturGroup.ids);
+
+  if (errPenjualan) {
+    tampilPesan('Gagal menghapus nota penjualan: ' + errPenjualan.message, true);
+    return;
+  }
+
+  if (fakturAktifRincian && fakturAktifRincian.key === fakturGroup.key) {
+    fakturAktifRincian = null;
+    panelRincian.style.display = 'none';
+  }
+
+  tampilPesan(`Nota penjualan ${labelNota} berhasil dihapus.`);
+  await Promise.all([muatMaster(), muatRiwayat()]);
+}
+
+tbodyRiwayat.addEventListener('click', async (e) => {
+  const btnHapus = e.target.closest('button[data-aksi="hapus"]');
+  if (btnHapus) {
+    const fg = riwayatTergabung.find((r) => r.key === btnHapus.dataset.key);
+    if (fg) {
+      btnHapus.disabled = true;
+      await hapusFakturPenjualan(fg);
+      btnHapus.disabled = false;
+    }
+    return;
+  }
+
   const btnSusul = e.target.closest('button[data-aksi="susul"]');
   if (btnSusul) {
     const fg = riwayatTergabung.find((r) => r.key === btnSusul.dataset.key);
@@ -599,7 +698,7 @@ tbodyRincian.addEventListener('click', async (e) => {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: user?.id || null,
+      dihapus_oleh: currentUser?.id || null,
     })
     .eq('id', btn.dataset.hapusDetail);
 
@@ -628,6 +727,10 @@ async function muatMaster() {
     supabase.from('daftar_buyer').select('*'),
     supabase.from('stok_barang').select('*').order('nama_barang', { ascending: true }),
   ]);
+
+  if (resPerusahaan.error) throw new Error('Gagal memuat perusahaan: ' + resPerusahaan.error.message);
+  if (resBuyer.error) throw new Error('Gagal memuat buyer: ' + resBuyer.error.message);
+  if (resBarang.error) throw new Error('Gagal memuat barang: ' + resBarang.error.message);
 
   daftarPerusahaan = (resPerusahaan.data || []).filter((p) => p.is_dihapus !== true);
   daftarBuyer = (resBuyer.data || []).filter((b) => b.is_dihapus !== true);
@@ -706,6 +809,7 @@ async function muatRiwayat() {
           <td class="aksi">
             <button class="btn-sm btn-detail" type="button" data-aksi="rincian" data-key="${r.key}">Rincian</button>
             <button class="btn-sm btn-susul" type="button" data-aksi="susul" data-key="${r.key}">+ Susul Item</button>
+            <button class="btn-sm btn-hapus" type="button" data-aksi="hapus" data-key="${r.key}">Hapus</button>
           </td>
         </tr>
       `;
@@ -806,5 +910,20 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-await muatMaster();
-await muatRiwayat();
+(async () => {
+  try {
+    currentUser = await wajibLogin();
+    if (currentUser && elInfoUser) {
+      elInfoUser.textContent = currentUser.email;
+    }
+    await Promise.all([muatMaster(), muatRiwayat()]);
+  } catch (err) {
+    console.error(err);
+    if (elInfoUser) elInfoUser.textContent = 'Gagal memuat user';
+    tbodyRiwayat.innerHTML = `<tr><td colspan="9">Error: ${err.message || 'Gagal memuat data'}</td></tr>`;
+    tampilPesan(err.message || 'Terjadi kesalahan saat memuat halaman.', true);
+  }
+})();
+```[cite: 8]
+
+Setelah di-upload ke GitHub dan *build* selesai, coba tes tombol **Hapus** di nota yang belum ada cicilannya maupun yang sudah punya cicilan/pembayaran (`total_dibayar > 0` atau ada di `cicilan_buyer`)[cite: 4, 8].
