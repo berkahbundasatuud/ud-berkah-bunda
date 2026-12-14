@@ -30,11 +30,9 @@ const formatStatusBayar = (status) => {
   }
 };
 
-const user = await wajibLogin();
-if (user) {
-  document.getElementById('info-user').textContent = user.email;
-}
-document.getElementById('btn-logout').addEventListener('click', logoutUser);
+const elInfoUser = document.getElementById('info-user');
+const elBtnLogout = document.getElementById('btn-logout');
+if (elBtnLogout) elBtnLogout.addEventListener('click', logoutUser);
 
 const panelForm = document.getElementById('panel-form');
 const judulForm = document.getElementById('judul-form');
@@ -83,10 +81,14 @@ let riwayatRaw = [];
 let riwayatTergabung = [];
 let keranjang = [];
 let fakturAktifRincian = null;
+let currentUser = null;
 
-tanggalInput.value = new Date().toISOString().slice(0, 10);
+if (tanggalInput && !tanggalInput.value) {
+  tanggalInput.value = new Date().toISOString().slice(0, 10);
+}
 
 function tampilPesan(teks, isError = false) {
+  if (!pesanEl) return;
   pesanEl.textContent = teks;
   pesanEl.className = isError ? 'pesan error' : 'pesan';
 }
@@ -170,10 +172,12 @@ if (btnBatalSusul) {
   btnBatalSusul.addEventListener('click', keluarModeSusul);
 }
 
-btnTutupRincian.addEventListener('click', () => {
-  fakturAktifRincian = null;
-  panelRincian.style.display = 'none';
-});
+if (btnTutupRincian) {
+  btnTutupRincian.addEventListener('click', () => {
+    fakturAktifRincian = null;
+    panelRincian.style.display = 'none';
+  });
+}
 
 function getBarangTerpilih() {
   return daftarBarang.find((b) => String(b.id) === String(barangIdInput.value)) || null;
@@ -649,7 +653,7 @@ async function hapusFakturPembelian(fakturGroup) {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: user?.id || null,
+      dihapus_oleh: currentUser?.id || null,
     })
     .in('pembelian_id', fakturGroup.ids);
 
@@ -671,7 +675,7 @@ async function hapusFakturPembelian(fakturGroup) {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: user?.id || null,
+      dihapus_oleh: currentUser?.id || null,
     })
     .in('id', fakturGroup.ids);
 
@@ -739,7 +743,7 @@ tbodyRincian.addEventListener('click', async (e) => {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: user?.id || null,
+      dihapus_oleh: currentUser?.id || null,
     })
     .eq('id', detailId);
 
@@ -805,6 +809,9 @@ async function muatMaster() {
       .select('*')
       .order('nama_barang', { ascending: true }),
   ]);
+
+  if (resSuplier.error) throw new Error('Gagal memuat suplier: ' + resSuplier.error.message);
+  if (resBarang.error) throw new Error('Gagal memuat barang: ' + resBarang.error.message);
 
   daftarSuplier = (resSuplier.data || []).filter((s) => s.is_dihapus !== true);
   daftarBarang = (resBarang.data || []).filter((b) => b.is_dihapus !== true);
@@ -986,8 +993,17 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-await muatMaster();
-await muatRiwayat();
-```[cite: 5, 6]
-
-Setelah di-upload ke GitHub, tunggu *build* GitHub Pages selesai sebentar, lalu tes tombol **Hapus** di satu nota uji coba dan pastikan stok serta data cicilan suplier sesuai[cite: 4, 6].
+(async () => {
+  try {
+    currentUser = await wajibLogin();
+    if (currentUser && elInfoUser) {
+      elInfoUser.textContent = currentUser.email;
+    }
+    await Promise.all([muatMaster(), muatRiwayat()]);
+  } catch (err) {
+    console.error(err);
+    if (elInfoUser) elInfoUser.textContent = 'Gagal memuat user';
+    tbodyRiwayat.innerHTML = `<tr><td colspan="8">Error: ${err.message || 'Gagal memuat data'}</td></tr>`;
+    tampilPesan(err.message || 'Terjadi kesalahan saat memuat halaman.', true);
+  }
+})();
