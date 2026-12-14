@@ -924,4 +924,3 @@ form.addEventListener('submit', async (e) => {
     tampilPesan(err.message || 'Terjadi kesalahan saat memuat halaman.', true);
   }
 })();
-```[cite: 8]
