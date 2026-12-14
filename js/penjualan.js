@@ -925,5 +925,3 @@ form.addEventListener('submit', async (e) => {
   }
 })();
 ```[cite: 8]
-
-Setelah di-upload ke GitHub dan *build* selesai, coba tes tombol **Hapus** di nota yang belum ada cicilannya maupun yang sudah punya cicilan/pembayaran (`total_dibayar > 0` atau ada di `cicilan_buyer`)[cite: 4, 8].
