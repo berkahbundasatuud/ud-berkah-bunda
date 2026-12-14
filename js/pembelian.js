@@ -567,7 +567,6 @@ async function muatRincianFaktur(fakturGroup) {
         d.harga_beli_per_pcs || (totalDasar > 0 ? subtotal / totalDasar : hargaSatuan)
       );
 
-      // Pastikan satuan tampilan mengikuti yang tersimpan di detail_pembelian (mis. Karton, Kg, Pcs)
       const satuanRaw = String(d.satuan_beli || '').trim();
       const satuanTampil =
         satuanRaw && satuanRaw.toLowerCase() !== 'pcs'
@@ -612,7 +611,96 @@ function isiFormDariFaktur(fakturGroup) {
   panelForm.scrollIntoView({ behavior: 'smooth' });
 }
 
-tbodyRiwayat.addEventListener('click', (e) => {
+async function hapusFakturPembelian(fakturGroup) {
+  if (!fakturGroup || !Array.isArray(fakturGroup.ids) || fakturGroup.ids.length === 0) return;
+
+  const { data: cicilanRows, error: errCicilan } = await supabase
+    .from('cicilan_suplier')
+    .select('id')
+    .in('pembelian_id', fakturGroup.ids)
+    .limit(1);
+
+  if (!errCicilan && Array.isArray(cicilanRows) && cicilanRows.length > 0) {
+    tampilPesan(
+      'Nota ini sudah memiliki data cicilan suplier. Hapus atau sesuaikan cicilan suplier terlebih dahulu.',
+      true
+    );
+    return;
+  }
+
+  const labelFaktur = fakturGroup.no_faktur || '(Tanpa No. Faktur)';
+  const sisaHutang = Math.max(
+    0,
+    Number(fakturGroup.total_tagihan || 0) - Number(fakturGroup.total_dibayar || 0)
+  );
+
+  const yakin = confirm(
+    `Hapus nota pembelian ${labelFaktur}?\n` +
+      `Suplier: ${fakturGroup.nama_suplier}\n` +
+      `Tanggal: ${fakturGroup.tanggal_beli}\n` +
+      `Total Tagihan: ${formatRupiah(fakturGroup.total_tagihan)} | Sisa Hutang: ${formatRupiah(sisaHutang)}`
+  );
+  if (!yakin) return;
+
+  tampilPesan('Menghapus nota pembelian...');
+
+  let { error: errDetail } = await supabase
+    .from('detail_pembelian')
+    .update({
+      is_dihapus: true,
+      dihapus_pada: new Date().toISOString(),
+      dihapus_oleh: user?.id || null,
+    })
+    .in('pembelian_id', fakturGroup.ids);
+
+  if (errDetail) {
+    const resDelDetail = await supabase
+      .from('detail_pembelian')
+      .delete()
+      .in('pembelian_id', fakturGroup.ids);
+    errDetail = resDelDetail.error;
+  }
+
+  if (errDetail) {
+    tampilPesan('Gagal menghapus rincian pembelian: ' + errDetail.message, true);
+    return;
+  }
+
+  const { error: errPembelian } = await supabase
+    .from('pembelian')
+    .update({
+      is_dihapus: true,
+      dihapus_pada: new Date().toISOString(),
+      dihapus_oleh: user?.id || null,
+    })
+    .in('id', fakturGroup.ids);
+
+  if (errPembelian) {
+    tampilPesan('Gagal menghapus nota pembelian: ' + errPembelian.message, true);
+    return;
+  }
+
+  if (fakturAktifRincian && fakturAktifRincian.key === fakturGroup.key) {
+    fakturAktifRincian = null;
+    panelRincian.style.display = 'none';
+  }
+
+  tampilPesan(`Nota pembelian ${labelFaktur} berhasil dihapus.`);
+  await Promise.all([muatMaster(), muatRiwayat()]);
+}
+
+tbodyRiwayat.addEventListener('click', async (e) => {
+  const btnHapus = e.target.closest('button[data-aksi="hapus"]');
+  if (btnHapus) {
+    const fg = riwayatTergabung.find((r) => r.key === btnHapus.dataset.key);
+    if (fg) {
+      btnHapus.disabled = true;
+      await hapusFakturPembelian(fg);
+      btnHapus.disabled = false;
+    }
+    return;
+  }
+
   const btnSusul = e.target.closest('button[data-aksi="susul"]');
   if (btnSusul) {
     const fg = riwayatTergabung.find((r) => r.key === btnSusul.dataset.key);
@@ -777,6 +865,7 @@ async function muatRiwayat() {
           <td class="aksi">
             <button class="btn-sm btn-detail" type="button" data-aksi="rincian" data-key="${r.key}">Rincian</button>
             <button class="btn-sm btn-susul" type="button" data-aksi="susul" data-key="${r.key}">+ Susul Item</button>
+            <button class="btn-sm btn-hapus" type="button" data-aksi="hapus" data-key="${r.key}">Hapus</button>
             ${tombolLampiran}
           </td>
         </tr>
@@ -899,3 +988,6 @@ form.addEventListener('submit', async (e) => {
 
 await muatMaster();
 await muatRiwayat();
+```[cite: 5, 6]
+
+Setelah di-upload ke GitHub, tunggu *build* GitHub Pages selesai sebentar, lalu tes tombol **Hapus** di satu nota uji coba dan pastikan stok serta data cicilan suplier sesuai[cite: 4, 6].
