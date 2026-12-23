@@ -236,7 +236,8 @@
       font-size: 12px;
     }
     tbody tr:nth-child(even) { background: #f8fafc; }
-    tr.row-total { background: #f1f5f9 !important; font-weight: 700; }
+    tr.row-subtotal { background: #f1f5f9 !important; font-weight: 600; }
+    tr.row-total { background: #e2e8f0 !important; font-weight: 700; }
 
     .ttd-grid {
       display: none;
@@ -266,7 +267,7 @@
         page-break-after: always;
         break-after: page;
       }
-      th {
+      th, tr.row-subtotal, tr.row-total {
         background: #e2e8f0 !important;
         color: #000000 !important;
         -webkit-print-color-adjust: exact;
