@@ -167,6 +167,7 @@ function keluarModeSusul() {
   if (panelForm) panelForm.classList.remove('mode-susul');
   if (judulForm) judulForm.textContent = 'Input Nota Pembelian Baru';
   btnSimpanNota.textContent = 'Simpan Nota Pembelian';
+  updateRingkasan();
 }
 
 if (btnBatalSusul) {
@@ -315,6 +316,7 @@ jumlahInput.addEventListener('input', updatePreviewItem);
 hargaInput.addEventListener('input', updatePreviewItem);
 bayarInput.addEventListener('input', updateRingkasan);
 noNotaInput.addEventListener('input', updateRingkasan);
+suplierSelect.addEventListener('change', updateRingkasan);
 
 function validasiFileLampiran(file) {
   if (!file) return null;
@@ -360,15 +362,34 @@ async function uploadLampiranKeDrive(file, noFaktur) {
   return json;
 }
 
-function cariFakturSudahAda(noFaktur) {
-  const clean = (noFaktur || '').trim().toLowerCase();
-  if (!clean) return null;
-  return riwayatTergabung.find((r) => (r.no_faktur || '').trim().toLowerCase() === clean) || null;
+function getKunciFaktur(suplierId, noFaktur) {
+  const cleanFaktur = String(noFaktur || '').trim().toLowerCase();
+  const cleanSup = String(suplierId || '').trim();
+  if (!cleanFaktur) return '';
+  return cleanSup ? `${cleanSup}::${cleanFaktur}` : cleanFaktur;
+}
+
+function cariFakturSudahAda(noFaktur, suplierId = '') {
+  const cleanFaktur = String(noFaktur || '').trim().toLowerCase();
+  if (!cleanFaktur) return null;
+  const cleanSup = String(suplierId || '').trim();
+
+  return (
+    riwayatTergabung.find((r) => {
+      const samaFaktur = String(r.no_faktur || '').trim().toLowerCase() === cleanFaktur;
+      if (!samaFaktur) return false;
+      if (!cleanSup) return false;
+      return String(r.suplier_id || '') === cleanSup;
+    }) || null
+  );
 }
 
 function updateRingkasan() {
   const subtotalItemBaru = keranjang.reduce((acc, item) => acc + item.subtotal, 0);
-  const fakturLama = cariFakturSudahAda(noNotaInput.value);
+  const sedangSusul = Boolean(bannerSusul?.classList.contains('aktif'));
+  const fakturLama = sedangSusul
+    ? cariFakturSudahAda(noNotaInput.value, suplierSelect.value)
+    : null;
 
   const totalTagihan = (fakturLama ? Number(fakturLama.total_tagihan || 0) : 0) + subtotalItemBaru;
   const dibayar =
@@ -465,7 +486,11 @@ function gabungkanRiwayatPerFaktur(rows) {
   const map = new Map();
 
   for (const r of rows) {
-    const kunci = (r.no_faktur || '').trim().toLowerCase() || `id:${r.id}`;
+    const cleanFaktur = String(r.no_faktur || '').trim().toLowerCase();
+    const kunci = cleanFaktur
+      ? `${String(r.suplier_id || '')}::${cleanFaktur}`
+      : `id:${r.id}`;
+
     if (!map.has(kunci)) {
       map.set(kunci, {
         key: kunci,
@@ -1038,7 +1063,7 @@ form.addEventListener('submit', async (e) => {
     `${tersimpanCount} item berhasil disimpan ke database dengan nomor faktur ${noFakturVal || '(tanpa nomor)'}.`
   );
 
-  const kunciFaktur = (noFakturVal || '').trim().toLowerCase();
+  const kunciFaktur = getKunciFaktur(suplierSelect.value, noFakturVal);
   keranjang = [];
   catatanInput.value = '';
   if (fileLampiranInput) fileLampiranInput.value = '';
