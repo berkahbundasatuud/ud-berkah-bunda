@@ -46,9 +46,9 @@ export function renderCetakPiutangSuplier({
   );
   const colTanggal = deteksiKolomTanggal(cicilanSuplierRows);
 
-  // Petakan cicilan berdasarkan pembelian_id DAN juga berdasarkan no_faktur bila tersedia
+  // Petakan cicilan berdasarkan pembelian_id DAN berdasarkan suplier + no_faktur
   const cicilanByBeliId = new Map();
-  const cicilanByNoFaktur = new Map();
+  const cicilanBySupFaktur = new Map();
 
   for (const c of cicilanSuplierRows || []) {
     const nom = Number(c[colNominal] ?? c.nominal_bayar ?? 0);
@@ -62,28 +62,40 @@ export function renderCetakPiutangSuplier({
     }
 
     const nf = String(c.no_faktur || '').trim().toLowerCase();
+    const supKey = String(c.daftar_suplier?.nama_suplier || c.nama_suplier || c.suplier_id || '')
+      .trim()
+      .toLowerCase();
     if (nf) {
-      if (!cicilanByNoFaktur.has(nf)) cicilanByNoFaktur.set(nf, []);
-      cicilanByNoFaktur.get(nf).push(entry);
+      const kSupFaktur = supKey ? `${supKey}::${nf}` : nf;
+      if (!cicilanBySupFaktur.has(kSupFaktur)) cicilanBySupFaktur.set(kSupFaktur, []);
+      cicilanBySupFaktur.get(kSupFaktur).push(entry);
     }
   }
 
-  // Gabungkan faktur berdasarkan no_faktur agar tidak pecah per item baris
+  // Gabungkan faktur berdasarkan (suplier + no_faktur) agar tidak tercampur antar suplier
   const fakturMap = new Map();
   for (const p of pembelianRows || []) {
+    const suplier = String(p.daftar_suplier?.nama_suplier || p.nama_suplier || '-').trim() || '-';
+    const suplierId = String(p.suplier_id || '').trim();
     const noFaktur = String(p.no_faktur || '').trim() || `ID-${p.id}`;
-    const key = noFaktur.toLowerCase();
-    const suplier = p.daftar_suplier?.nama_suplier || p.nama_suplier || '-';
-    const tglFaktur = formatTanggal(p.tanggal_beli);
+    const supKey = suplierId || suplier.toLowerCase();
+    const nfKey = noFaktur.toLowerCase();
+    const key = `${supKey}::${nfKey}`;
+
+    const tglRaw = String(p.tanggal_beli || '');
+    const tglFaktur = formatTanggal(tglRaw);
     const tagihan = Number(p.total_tagihan || 0);
     const dibayar = Number(p.total_dibayar || 0);
 
     if (!fakturMap.has(key)) {
       fakturMap.set(key, {
         key,
+        supKey: suplier.toLowerCase(),
+        nfKey,
         ids: [String(p.id)],
         suplier,
         no_faktur: noFaktur,
+        tanggal_raw: tglRaw,
         tanggal_faktur: tglFaktur,
         total_tagihan: tagihan,
         total_dibayar: dibayar,
@@ -93,7 +105,10 @@ export function renderCetakPiutangSuplier({
       ex.ids.push(String(p.id));
       ex.total_tagihan += tagihan;
       ex.total_dibayar += dibayar;
-      if (tglFaktur > ex.tanggal_faktur) ex.tanggal_faktur = tglFaktur;
+      if (tglRaw > ex.tanggal_raw) {
+        ex.tanggal_raw = tglRaw;
+        ex.tanggal_faktur = tglFaktur;
+      }
     }
   }
 
@@ -109,8 +124,11 @@ export function renderCetakPiutangSuplier({
       kumpCicilan.push(...listById);
     }
     if (kumpCicilan.length === 0) {
-      const listByNf = cicilanByNoFaktur.get(f.key) || [];
-      kumpCicilan.push(...listByNf);
+      const listBySupNf =
+        cicilanBySupFaktur.get(`${f.supKey}::${f.nfKey}`) ||
+        cicilanBySupFaktur.get(f.nfKey) ||
+        [];
+      kumpCicilan.push(...listBySupNf);
     }
 
     const dicicilStr =
@@ -126,6 +144,7 @@ export function renderCetakPiutangSuplier({
     rows.push({
       suplier: f.suplier,
       no_faktur: f.no_faktur,
+      tanggal_raw: f.tanggal_raw,
       tanggal_faktur: f.tanggal_faktur,
       dicicil: dicicilStr,
       total_tagihan: f.total_tagihan,
@@ -133,6 +152,15 @@ export function renderCetakPiutangSuplier({
       sisa_hutang: sisaHutang,
     });
   }
+
+  // Urutkan per Suplier (A-Z), lalu Tanggal Faktur (terbaru dulu), lalu No. Faktur
+  rows.sort((a, b) => {
+    const cmpSup = a.suplier.localeCompare(b.suplier, 'id', { sensitivity: 'base' });
+    if (cmpSup !== 0) return cmpSup;
+    const cmpTgl = String(b.tanggal_raw || '').localeCompare(String(a.tanggal_raw || ''));
+    if (cmpTgl !== 0) return cmpTgl;
+    return a.no_faktur.localeCompare(b.no_faktur, 'id', { sensitivity: 'base' });
+  });
 
   const buatHal = (list, sub) => {
     const totTagihan = list.reduce((a, r) => a + r.total_tagihan, 0);
@@ -142,7 +170,7 @@ export function renderCetakPiutangSuplier({
       <div class="kop-dokumen">
         <div>
           <h1>LAPORAN HUTANG / PIUTANG SUPLIER ${sub ? `— ${escapeHtml(sub)}` : ''}</h1>
-          <p>UD Berkah Bunda — Rincian Tagihan Suplier, Tanggal Faktur, Cicilan & Sisa Hutang</p>
+          <p>UD Berkah Bunda — Rincian Tagihan Per Suplier &amp; Per No. Faktur, Cicilan &amp; Sisa Hutang</p>
         </div>
         <div class="kop-meta">Dicetak: ${new Date().toLocaleDateString('id-ID')}</div>
       </div>
@@ -160,7 +188,7 @@ export function renderCetakPiutangSuplier({
               <th>Suplier</th>
               <th>No. Faktur</th>
               <th>Tanggal Faktur</th>
-              <th>Dicicil Tanggal & Nominal</th>
+              <th>Dicicil Tanggal &amp; Nominal</th>
               <th>Total Tagihan</th>
               <th>Sisa Hutang</th>
             </tr>
