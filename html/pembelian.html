@@ -117,6 +117,24 @@
       align-items: center;
       gap: 10px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .dgv-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      background: #ffffff;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      margin-bottom: 12px;
     }
     .badge-dgv {
       font-size: 11px;
@@ -127,6 +145,11 @@
       border-radius: 999px;
       background: #dbeafe;
       color: #1e40af;
+    }
+    .sort-info {
+      font-size: 12px;
+      color: #475569;
+      font-weight: 500;
     }
 
     h2 { margin: 0 0 14px; font-size: 17px; }
@@ -237,6 +260,18 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .btn-reset {
+      padding: 9px 14px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-reset:hover { background: #e2e8f0; }
     .btn-add {
       padding: 9px 14px;
       border: 0;
@@ -284,11 +319,14 @@
       font-weight: 600;
       font-size: 13px;
     }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #334155; }
     tbody tr:nth-child(even) { background: #f8fafc; }
     tbody tr:hover { background: #eff6ff; }
 
     @media (max-width: 900px) {
       .item-bar { grid-template-columns: 1fr 1fr; }
+      .filter-bar { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 768px) {
       .sidebar {
@@ -467,15 +505,39 @@
         <section class="box-dgv">
           <div class="dgv-header">
             <h2 style="margin: 0;">Riwayat Nota Pembelian Aktif</h2>
-            <span class="badge-dgv">DGV Daftar Faktur</span>
+            <div class="dgv-meta">
+              <span id="info-sort-riwayat" class="sort-info">Sort: Tanggal (Terbaru) → Suplier (A-Z)</span>
+              <span class="badge-dgv">DGV Daftar Faktur</span>
+            </div>
           </div>
+
+          <div class="filter-bar">
+            <div>
+              <label for="filter-tanggal-dari">Tanggal Dari</label>
+              <input id="filter-tanggal-dari" type="date" />
+            </div>
+            <div>
+              <label for="filter-tanggal-sampai">Tanggal Sampai</label>
+              <input id="filter-tanggal-sampai" type="date" />
+            </div>
+            <div>
+              <label for="filter-suplier">Nama Suplier</label>
+              <select id="filter-suplier">
+                <option value="">-- Semua Suplier --</option>
+              </select>
+            </div>
+            <div>
+              <button id="btn-reset-filter" class="btn-reset" type="button">Reset Filter</button>
+            </div>
+          </div>
+
           <div class="table-wrap">
-            <table>
+            <table id="tabel-riwayat-wrap">
               <thead>
                 <tr>
-                  <th>Tanggal</th>
+                  <th id="th-sort-tanggal" class="sortable" title="Klik untuk ubah urutan Tanggal">Tanggal ▼</th>
                   <th>No. Faktur</th>
-                  <th>Suplier</th>
+                  <th id="th-sort-suplier" class="sortable" title="Klik untuk ubah urutan Suplier">Suplier ▲</th>
                   <th>Total Tagihan</th>
                   <th>Terbayar</th>
                   <th>Sisa Hutang</th>
@@ -529,6 +591,200 @@
   <script>
     const sidebar = document.getElementById('sidebar');
     document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+
+    const tbodyRiwayat = document.getElementById('tabel-riwayat');
+    const thTanggal = document.getElementById('th-sort-tanggal');
+    const thSuplier = document.getElementById('th-sort-suplier');
+    const infoSort = document.getElementById('info-sort-riwayat');
+    const filterDari = document.getElementById('filter-tanggal-dari');
+    const filterSampai = document.getElementById('filter-tanggal-sampai');
+    const filterSuplier = document.getElementById('filter-suplier');
+    const btnResetFilter = document.getElementById('btn-reset-filter');
+    const selectSuplierForm = document.getElementById('suplier-id');
+
+    let sortState = {
+      primary: 'tanggal', // 'tanggal' | 'suplier'
+      tanggalDir: 'desc', // 'asc' | 'desc'
+      suplierDir: 'asc',  // 'asc' | 'desc'
+      isMutating: false,
+    };
+
+    function parseTanggalISO(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return '';
+
+      const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+      const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+
+      const dt = new Date(raw);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function parseTanggalKey(text) {
+      const iso = parseTanggalISO(text);
+      return iso ? new Date(`${iso}T00:00:00`).getTime() : 0;
+    }
+
+    function syncFilterSuplierOptions() {
+      if (!filterSuplier) return;
+      const currentVal = filterSuplier.value;
+      const namaSet = new Set();
+
+      if (selectSuplierForm) {
+        [...selectSuplierForm.options].forEach((opt) => {
+          const val = opt.textContent.trim();
+          if (opt.value && val && !val.startsWith('--')) namaSet.add(val);
+        });
+      }
+
+      if (tbodyRiwayat) {
+        tbodyRiwayat.querySelectorAll('tr').forEach((tr) => {
+          const cells = tr.querySelectorAll('td');
+          if (cells.length >= 3) {
+            const nama = cells[2].textContent.trim();
+            if (nama && nama !== '-') namaSet.add(nama);
+          }
+        });
+      }
+
+      const sortedNames = [...namaSet].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+      filterSuplier.innerHTML =
+        '<option value="">-- Semua Suplier --</option>' +
+        sortedNames.map((nama) => `<option value="${nama.replace(/"/g, '&quot;')}">${nama}</option>`).join('');
+
+      if (currentVal && sortedNames.includes(currentVal)) {
+        filterSuplier.value = currentVal;
+      }
+    }
+
+    function updateSortHeaderUI() {
+      const tArrow = sortState.tanggalDir === 'asc' ? '▲' : '▼';
+      const sArrow = sortState.suplierDir === 'asc' ? '▲' : '▼';
+      thTanggal.textContent = `Tanggal ${tArrow}`;
+      thSuplier.textContent = `Suplier ${sArrow}`;
+
+      const tLabel = sortState.tanggalDir === 'asc' ? 'Terlama' : 'Terbaru';
+      const sLabel = sortState.suplierDir === 'asc' ? 'A-Z' : 'Z-A';
+      infoSort.textContent = sortState.primary === 'tanggal'
+        ? `Sort: Tanggal (${tLabel}) → Suplier (${sLabel})`
+        : `Sort: Suplier (${sLabel}) → Tanggal (${tLabel})`;
+    }
+
+    function applyFilterAndSortRiwayat() {
+      if (!tbodyRiwayat || sortState.isMutating) return;
+
+      const rows = [...tbodyRiwayat.querySelectorAll('tr')].filter((tr) => {
+        if (tr.dataset.emptyFilterRow === '1') return false;
+        const cells = tr.querySelectorAll('td');
+        return cells.length >= 3;
+      });
+      if (!rows.length) return;
+
+      rows.sort((a, b) => {
+        const aCells = a.querySelectorAll('td');
+        const bCells = b.querySelectorAll('td');
+
+        const tA = parseTanggalKey(aCells[0].textContent);
+        const tB = parseTanggalKey(bCells[0].textContent);
+        const sA = String(aCells[2].textContent || '').trim();
+        const sB = String(bCells[2].textContent || '').trim();
+
+        const cmpTanggal = (tA - tB) * (sortState.tanggalDir === 'asc' ? 1 : -1);
+        const cmpSuplier = sA.localeCompare(sB, 'id', { sensitivity: 'base' }) * (sortState.suplierDir === 'asc' ? 1 : -1);
+
+        if (sortState.primary === 'tanggal') {
+          return cmpTanggal !== 0 ? cmpTanggal : cmpSuplier;
+        }
+        return cmpSuplier !== 0 ? cmpSuplier : cmpTanggal;
+      });
+
+      const dari = filterDari?.value || '';
+      const sampai = filterSampai?.value || '';
+      const sup = (filterSuplier?.value || '').trim().toLowerCase();
+
+      let visibleCount = 0;
+      sortState.isMutating = true;
+
+      rows.forEach((tr) => {
+        const cells = tr.querySelectorAll('td');
+        const rowIso = parseTanggalISO(cells[0].textContent);
+        const rowSup = String(cells[2].textContent || '').trim().toLowerCase();
+
+        const matchDari = !dari || (rowIso && rowIso >= dari);
+        const matchSampai = !sampai || (rowIso && rowIso <= sampai);
+        const matchSup = !sup || rowSup === sup;
+
+        const show = matchDari && matchSampai && matchSup;
+        tr.style.display = show ? '' : 'none';
+        if (show) visibleCount += 1;
+        tbodyRiwayat.appendChild(tr);
+      });
+
+      let emptyRow = tbodyRiwayat.querySelector('tr[data-empty-filter-row="1"]');
+      if (visibleCount === 0) {
+        if (!emptyRow) {
+          emptyRow = document.createElement('tr');
+          emptyRow.dataset.emptyFilterRow = '1';
+          emptyRow.innerHTML = '<td colspan="8">Tidak ada nota pembelian yang sesuai filter.</td>';
+        }
+        tbodyRiwayat.appendChild(emptyRow);
+      } else if (emptyRow) {
+        emptyRow.remove();
+      }
+
+      sortState.isMutating = false;
+      updateSortHeaderUI();
+    }
+
+    thTanggal.addEventListener('click', () => {
+      if (sortState.primary === 'tanggal') {
+        sortState.tanggalDir = sortState.tanggalDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        sortState.primary = 'tanggal';
+      }
+      applyFilterAndSortRiwayat();
+    });
+
+    thSuplier.addEventListener('click', () => {
+      if (sortState.primary === 'suplier') {
+        sortState.suplierDir = sortState.suplierDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortState.primary = 'suplier';
+      }
+      applyFilterAndSortRiwayat();
+    });
+
+    filterDari?.addEventListener('change', applyFilterAndSortRiwayat);
+    filterSampai?.addEventListener('change', applyFilterAndSortRiwayat);
+    filterSuplier?.addEventListener('change', applyFilterAndSortRiwayat);
+
+    btnResetFilter?.addEventListener('click', () => {
+      if (filterDari) filterDari.value = '';
+      if (filterSampai) filterSampai.value = '';
+      if (filterSuplier) filterSuplier.value = '';
+      applyFilterAndSortRiwayat();
+    });
+
+    if (tbodyRiwayat) {
+      const observer = new MutationObserver(() => {
+        if (sortState.isMutating) return;
+        syncFilterSuplierOptions();
+        applyFilterAndSortRiwayat();
+      });
+      observer.observe(tbodyRiwayat, { childList: true, subtree: false });
+    }
+
+    if (selectSuplierForm) {
+      const supObserver = new MutationObserver(() => syncFilterSuplierOptions());
+      supObserver.observe(selectSuplierForm, { childList: true, subtree: true });
+    }
+
+    syncFilterSuplierOptions();
+    updateSortHeaderUI();
   </script>
   <script type="module" src="../js/pembelian.js"></script>
 </body>
