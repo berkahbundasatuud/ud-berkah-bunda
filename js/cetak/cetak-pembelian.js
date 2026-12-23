@@ -1,9 +1,17 @@
 import { formatRupiah, formatTanggal, escapeHtml, renderLembaranCetak } from './cetak-engine.js';
 
+function normalisasiKey(val) {
+  return String(val ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
 export function kelompokkanPembelianPerFaktur(pembelianRows, detailRows = [], stokRows = []) {
-  const barangMap = new Map(stokRows.map((b) => [String(b.id), b]));
+  const barangMap = new Map((stokRows || []).map((b) => [String(b.id), b]));
   const detailByBeliId = new Map();
-  for (const d of detailRows) {
+
+  for (const d of detailRows || []) {
     const key = String(d.pembelian_id || d.id_pembelian || '');
     if (!key) continue;
     if (!detailByBeliId.has(key)) detailByBeliId.set(key, []);
@@ -11,11 +19,20 @@ export function kelompokkanPembelianPerFaktur(pembelianRows, detailRows = [], st
   }
 
   const map = new Map();
-  for (const r of pembelianRows) {
-    const noFaktur = String(r.no_faktur || '').trim() || `TANPA-FAKTUR-${r.id}`;
-    const key = noFaktur.toLowerCase();
-    const suplier = r.daftar_suplier?.nama_suplier || r.nama_suplier || '-';
-    const tgl = formatTanggal(r.tanggal_beli);
+  for (const r of pembelianRows || []) {
+    if (r.is_dihapus === true) continue;
+
+    const suplier = String(r.daftar_suplier?.nama_suplier || r.nama_suplier || '-').trim() || '-';
+    const suplierId = String(r.suplier_id || '').trim();
+    const noFakturAsli = String(r.no_faktur || r.no_nota || '').trim();
+    const noFaktur = noFakturAsli || `TANPA-FAKTUR-${r.id}`;
+
+    const supKey = suplierId ? `id:${suplierId}` : `nm:${normalisasiKey(suplier)}`;
+    const nfKey = noFakturAsli ? `nf:${normalisasiKey(noFakturAsli)}` : `row:${r.id}`;
+    const key = `${supKey}__${nfKey}`;
+
+    const tglRaw = String(r.tanggal_beli || '');
+    const tgl = formatTanggal(tglRaw);
     const tagihan = Number(r.total_tagihan || 0);
     const dibayar = Number(r.total_dibayar || 0);
 
@@ -28,7 +45,7 @@ export function kelompokkanPembelianPerFaktur(pembelianRows, detailRows = [], st
         kode: brg?.kode_barang || brg?.kode || '-',
         nama: brg?.nama_barang || brg?.nama || '-',
         qty,
-        satuan: d.satuan || brg?.satuan || 'pcs',
+        satuan: d.satuan_beli || d.satuan || brg?.satuan || 'pcs',
         harga,
         subtotal,
       };
@@ -39,16 +56,22 @@ export function kelompokkanPembelianPerFaktur(pembelianRows, detailRows = [], st
         key,
         no_faktur: noFaktur,
         suplier,
+        tanggal_raw: tglRaw,
         tanggal: tgl,
         total_tagihan: tagihan,
         total_dibayar: dibayar,
+        jumlah_item: itemsDetail.length,
         items: itemsDetail,
       });
     } else {
       const ex = map.get(key);
       ex.total_tagihan += tagihan;
       ex.total_dibayar += dibayar;
-      if (tgl > ex.tanggal) ex.tanggal = tgl;
+      ex.jumlah_item += itemsDetail.length;
+      if (tglRaw > ex.tanggal_raw) {
+        ex.tanggal_raw = tglRaw;
+        ex.tanggal = tgl;
+      }
       ex.items.push(...itemsDetail);
     }
   }
@@ -58,7 +81,95 @@ export function kelompokkanPembelianPerFaktur(pembelianRows, detailRows = [], st
       ...f,
       sisa_hutang: Math.max(0, f.total_tagihan - f.total_dibayar),
     }))
-    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+    .sort((a, b) => {
+      const cmpTgl = String(b.tanggal_raw || '').localeCompare(String(a.tanggal_raw || ''));
+      if (cmpTgl !== 0) return cmpTgl;
+      const cmpSup = a.suplier.localeCompare(b.suplier, 'id', { sensitivity: 'base' });
+      if (cmpSup !== 0) return cmpSup;
+      return a.no_faktur.localeCompare(b.no_faktur, 'id', { sensitivity: 'base' });
+    });
+}
+
+function buatHalamanRekap(list, judulTambahan = '') {
+  const totTagihan = list.reduce((acc, f) => acc + Number(f.total_tagihan || 0), 0);
+  const totDibayar = list.reduce((acc, f) => acc + Number(f.total_dibayar || 0), 0);
+  const totSisa = list.reduce((acc, f) => acc + Number(f.sisa_hutang || 0), 0);
+  const totItem = list.reduce((acc, f) => acc + Number(f.jumlah_item || f.items?.length || 0), 0);
+
+  const rowsHtml = list
+    .map((f, idx) => {
+      const jmlItem = Number(f.jumlah_item || f.items?.length || 0);
+      const status =
+        f.sisa_hutang <= 0 ? 'Lunas' : f.total_dibayar > 0 ? 'Dicicil' : 'Belum Lunas';
+
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(f.tanggal)}</td>
+          <td><strong>${escapeHtml(f.no_faktur)}</strong></td>
+          <td>${escapeHtml(f.suplier)}</td>
+          <td>${jmlItem}</td>
+          <td>${formatRupiah(f.total_tagihan)}</td>
+          <td>${formatRupiah(f.total_dibayar)}</td>
+          <td><strong>${formatRupiah(f.sisa_hutang)}</strong></td>
+          <td>${escapeHtml(status)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="kop-dokumen">
+      <div>
+        <h1>REKAP PEMBELIAN (KULAKAN) ${judulTambahan ? `— ${escapeHtml(judulTambahan)}` : ''}</h1>
+        <p>UD Berkah Bunda — Rekap Nota Pembelian Per Suplier &amp; Per No. Faktur</p>
+      </div>
+      <div class="kop-meta">
+        <div>Total Faktur: <strong>${list.length}</strong></div>
+        <div>Dicetak: ${new Date().toLocaleDateString('id-ID')}</div>
+      </div>
+    </div>
+
+    <div class="summary-strip">
+      <div class="strip-box"><small>Jumlah Faktur</small><strong>${list.length} faktur</strong></div>
+      <div class="strip-box"><small>Total Baris Item</small><strong>${totItem} item</strong></div>
+      <div class="strip-box"><small>Total Tagihan</small><strong>${formatRupiah(totTagihan)}</strong></div>
+      <div class="strip-box"><small>Total Dibayar</small><strong>${formatRupiah(totDibayar)}</strong></div>
+      <div class="strip-box"><small>Total Sisa Hutang</small><strong>${formatRupiah(totSisa)}</strong></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Tanggal</th>
+            <th>No. Faktur</th>
+            <th>Suplier</th>
+            <th>Item</th>
+            <th>Total Tagihan</th>
+            <th>Dibayar</th>
+            <th>Sisa Hutang</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${
+            rowsHtml ||
+            `<tr><td colspan="9">Tidak ada data pembelian yang sesuai filter.</td></tr>`
+          }
+          <tr class="row-total">
+            <td colspan="4">Total Rekap</td>
+            <td>${totItem}</td>
+            <td>${formatRupiah(totTagihan)}</td>
+            <td>${formatRupiah(totDibayar)}</td>
+            <td>${formatRupiah(totSisa)}</td>
+            <td>-</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 export function renderCetakPembelian({
@@ -70,9 +181,9 @@ export function renderCetakPembelian({
 }) {
   const q = keyword.trim().toLowerCase();
 
-  let targetList = fakturList;
-  if (!modeMasal && selectedFakturKey) {
-    targetList = fakturList.filter((f) => f.key === selectedFakturKey);
+  let targetList = fakturList || [];
+  if (selectedFakturKey) {
+    targetList = targetList.filter((f) => f.key === selectedFakturKey);
   }
 
   if (q) {
@@ -80,66 +191,27 @@ export function renderCetakPembelian({
       (f) =>
         f.no_faktur.toLowerCase().includes(q) ||
         f.suplier.toLowerCase().includes(q) ||
-        f.items.some((it) => it.nama.toLowerCase().includes(q) || it.kode.toLowerCase().includes(q))
+        f.tanggal.toLowerCase().includes(q) ||
+        (f.items || []).some(
+          (it) => it.nama.toLowerCase().includes(q) || it.kode.toLowerCase().includes(q)
+        )
     );
   }
 
-  const pages = targetList.map((f) => {
-    const rincianHtml =
-      f.items.length > 0
-        ? `
-        <div class="table-wrap" style="margin-top:10px;">
-          <table>
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Nama Barang</th>
-                <th>Qty</th>
-                <th>Harga Beli</th>
-                <th>Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${f.items
-                .map(
-                  (it) => `
-                <tr>
-                  <td>${escapeHtml(it.kode)}</td>
-                  <td><strong>${escapeHtml(it.nama)}</strong></td>
-                  <td>${it.qty} ${escapeHtml(it.satuan)}</td>
-                  <td>${formatRupiah(it.harga)}</td>
-                  <td>${formatRupiah(it.subtotal)}</td>
-                </tr>
-              `
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-      `
-        : '';
+  if (modeMasal && targetList.length > 0) {
+    const bySuplier = new Map();
+    for (const f of targetList) {
+      if (!bySuplier.has(f.suplier)) bySuplier.set(f.suplier, []);
+      bySuplier.get(f.suplier).push(f);
+    }
 
-    return `
-      <div class="kop-dokumen">
-        <div>
-          <h1>FAKTUR PEMBELIAN — ${escapeHtml(f.no_faktur)}</h1>
-          <p>UD Berkah Bunda • Suplier: <strong>${escapeHtml(f.suplier)}</strong> • Tanggal: ${escapeHtml(f.tanggal)}</p>
-        </div>
-        <div class="kop-meta">
-          <div>No. Faktur: <strong>${escapeHtml(f.no_faktur)}</strong></div>
-          <div>Dicetak: ${new Date().toLocaleDateString('id-ID')}</div>
-        </div>
-      </div>
+    const pages = Array.from(bySuplier.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'id', { sensitivity: 'base' }))
+      .map(([sup, list]) => buatHalamanRekap(list, sup));
 
-      <div class="summary-strip">
-        <div class="strip-box"><small>Total Tagihan Faktur</small><strong>${formatRupiah(f.total_tagihan)}</strong></div>
-        <div class="strip-box"><small>Sudah Dibayar</small><strong>${formatRupiah(f.total_dibayar)}</strong></div>
-        <div class="strip-box"><small>Sisa Hutang</small><strong>${formatRupiah(f.sisa_hutang)}</strong></div>
-      </div>
+    renderLembaranCetak(containerEl, pages);
+    return;
+  }
 
-      ${rincianHtml}
-    `;
-  });
-
-  renderLembaranCetak(containerEl, pages);
+  renderLembaranCetak(containerEl, [buatHalamanRekap(targetList)]);
 }
