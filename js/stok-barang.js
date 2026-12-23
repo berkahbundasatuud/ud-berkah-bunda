@@ -14,6 +14,12 @@ const formatAngka = (nilai) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(3).replace(/\.?0+$/, '');
 };
 
+const formatKonversiBesar = (nilai) => {
+  const num = Number(nilai || 0);
+  if (!Number.isFinite(num)) return '0';
+  return num.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+};
+
 const user = await wajibLogin();
 if (user) {
   document.getElementById('info-user').textContent = user.email;
@@ -63,18 +69,17 @@ function ambilIsiBesar() {
 }
 
 function formatTampilanStok(b) {
-  const satuanDasar = b.satuan || 'Pcs';
+  const satuanDasar = String(b.satuan || 'Pcs').trim() || 'Pcs';
   const satuanBesar = ambilSatuanBesar(b);
   const isiBesar = Math.max(1, Number(b.isi_per_box || 1));
-  const stokNilai = Number(b.jumlah_stok || 0);
+  const stokDasar = Number(b.jumlah_stok || 0);
 
-  if (isiBesar > 1) {
-    const labelBesar = satuanBesar || 'kemasan';
-    const totalDasar = stokNilai * isiBesar;
-    return `<strong>${formatAngka(stokNilai)} ${labelBesar}</strong> <small style="color:#475569;font-weight:600;">(${formatAngka(totalDasar)} ${satuanDasar})</small>`;
+  if (isiBesar > 1 && satuanBesar) {
+    const estimasiBesar = stokDasar / isiBesar;
+    return `<strong>${formatAngka(stokDasar)} ${satuanDasar}</strong> <small style="color:#475569;font-weight:600;">(${formatKonversiBesar(estimasiBesar)} ${satuanBesar})</small>`;
   }
 
-  return `<strong>${formatAngka(stokNilai)} ${satuanDasar}</strong>`;
+  return `<strong>${formatAngka(stokDasar)} ${satuanDasar}</strong>`;
 }
 
 async function buatKodeOtomatis() {
@@ -156,7 +161,6 @@ async function muatBarang() {
   const res = await supabase
     .from('stok_barang')
     .select('*')
-    .eq('is_dihapus', false)
     .order('nama_barang', { ascending: true });
 
   if (res.error) {
@@ -164,9 +168,13 @@ async function muatBarang() {
     return;
   }
 
-  daftarBarang = res.data || [];
+  daftarBarang = (res.data || []).filter((b) => b.is_dihapus !== true);
   if (daftarBarang.length > 0) {
     kolomSatuanBesarTersedia = 'satuan_besar' in daftarBarang[0];
+  }
+
+  if (typeof window.setSuggestStokBarang === 'function') {
+    window.setSuggestStokBarang(daftarBarang);
   }
 
   if (daftarBarang.length === 0) {
@@ -179,7 +187,7 @@ async function muatBarang() {
 
   tbody.innerHTML = daftarBarang
     .map((b) => {
-      const satuanDasar = b.satuan || 'Pcs';
+      const satuanDasar = String(b.satuan || 'Pcs').trim() || 'Pcs';
       const satuanBesar = ambilSatuanBesar(b);
       const isiBesar = Math.max(1, Number(b.isi_per_box || 1));
 
@@ -259,7 +267,7 @@ form.addEventListener('submit', async (e) => {
 
   tampilPesan(editId ? 'Data barang berhasil diperbarui.' : 'Barang baru berhasil ditambahkan.');
   resetForm();
-  muatBarang();
+  await muatBarang();
 });
 
 tbody.addEventListener('click', async (e) => {
@@ -277,7 +285,7 @@ tbody.addEventListener('click', async (e) => {
     satuanInput.value = item.satuan || 'Pcs';
     satuanBesarInput.value = ambilSatuanBesar(item);
     isiBoxInput.value = Math.max(1, Number(item.isi_per_box || 1));
-    stokInput.value = item.jumlah_stok;
+    stokInput.value = Number(item.jumlah_stok || 0);
     beliBoxInput.value = item.harga_beli_box || 0;
     beliInput.value = item.harga_beli_terakhir || 0;
     jualInput.value = item.harga_jual_standar || 0;
@@ -290,15 +298,27 @@ tbody.addEventListener('click', async (e) => {
     const yakin = confirm(`Hapus barang "${item.nama_barang}"?`);
     if (!yakin) return;
 
-    const { error } = await supabase.from('stok_barang').delete().eq('id', id);
-    if (error) {
-      tampilPesan('Gagal menghapus: ' + error.message, true);
+    let res = await supabase
+      .from('stok_barang')
+      .update({
+        is_dihapus: true,
+        dihapus_pada: new Date().toISOString(),
+        dihapus_oleh: user?.id || null,
+      })
+      .eq('id', id);
+
+    if (res.error) {
+      res = await supabase.from('stok_barang').delete().eq('id', id);
+    }
+
+    if (res.error) {
+      tampilPesan('Gagal menghapus: ' + res.error.message, true);
       return;
     }
 
     tampilPesan(`Barang "${item.nama_barang}" berhasil dihapus.`);
-    muatBarang();
+    await muatBarang();
   }
 });
 
-muatBarang();
+await muatBarang();
