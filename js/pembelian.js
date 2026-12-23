@@ -30,9 +30,11 @@ const formatStatusBayar = (status) => {
   }
 };
 
-const elInfoUser = document.getElementById('info-user');
-const elBtnLogout = document.getElementById('btn-logout');
-if (elBtnLogout) elBtnLogout.addEventListener('click', logoutUser);
+const user = await wajibLogin();
+if (user) {
+  document.getElementById('info-user').textContent = user.email;
+}
+document.getElementById('btn-logout').addEventListener('click', logoutUser);
 
 const panelForm = document.getElementById('panel-form');
 const judulForm = document.getElementById('judul-form');
@@ -69,6 +71,15 @@ const btnSimpanNota = document.getElementById('btn-simpan-nota');
 const pesanEl = document.getElementById('pesan-form');
 const tbodyRiwayat = document.getElementById('tabel-riwayat');
 
+// Filter & Sort DGV Riwayat
+const filterDariEl = document.getElementById('filter-tanggal-dari');
+const filterSampaiEl = document.getElementById('filter-tanggal-sampai');
+const filterSuplierEl = document.getElementById('filter-suplier');
+const btnResetFilterEl = document.getElementById('btn-reset-filter');
+const thSortTanggal = document.getElementById('th-sort-tanggal');
+const thSortSuplier = document.getElementById('th-sort-suplier');
+const infoSortRiwayat = document.getElementById('info-sort-riwayat');
+
 const panelRincian = document.getElementById('panel-rincian');
 const judulRincian = document.getElementById('judul-rincian');
 const subjudulRincian = document.getElementById('subjudul-rincian');
@@ -81,14 +92,16 @@ let riwayatRaw = [];
 let riwayatTergabung = [];
 let keranjang = [];
 let fakturAktifRincian = null;
-let currentUser = null;
 
-if (tanggalInput && !tanggalInput.value) {
-  tanggalInput.value = new Date().toISOString().slice(0, 10);
-}
+const sortRiwayat = {
+  primary: 'tanggal', // 'tanggal' | 'suplier'
+  tanggalDir: 'desc', // 'asc' | 'desc'
+  suplierDir: 'asc',  // 'asc' | 'desc'
+};
+
+tanggalInput.value = new Date().toISOString().slice(0, 10);
 
 function tampilPesan(teks, isError = false) {
-  if (!pesanEl) return;
   pesanEl.textContent = teks;
   pesanEl.className = isError ? 'pesan error' : 'pesan';
 }
@@ -111,15 +124,7 @@ function getOpsiSatuanBarang(barang) {
   const satuanBesar = getSatuanBesarBarang(barang);
   const isiBesar = Math.max(1, Number(barang.isi_per_box || 1));
 
-  const opsi = [
-    {
-      value: 'dasar',
-      label: satuanDasar,
-      isi: 1,
-      isBesar: false,
-    },
-  ];
-
+  const opsi = [{ value: 'dasar', label: satuanDasar, isi: 1, isBesar: false }];
   if (isiBesar > 1 || satuanBesar) {
     opsi.push({
       value: 'besar',
@@ -128,7 +133,6 @@ function getOpsiSatuanBarang(barang) {
       isBesar: true,
     });
   }
-
   return opsi;
 }
 
@@ -139,11 +143,8 @@ function sinkronDropdownSatuanBarang(barang) {
     .join('');
 
   const opsiBesar = opsiList.find((o) => o.value === 'besar');
-  if (opsiBesar && Number(barang?.harga_beli_box || 0) > 0) {
-    satuanSelect.value = 'besar';
-  } else {
-    satuanSelect.value = 'dasar';
-  }
+  satuanSelect.value =
+    opsiBesar && Number(barang?.harga_beli_box || 0) > 0 ? 'besar' : 'dasar';
 }
 
 function getSatuanTerpilihInfo() {
@@ -172,12 +173,10 @@ if (btnBatalSusul) {
   btnBatalSusul.addEventListener('click', keluarModeSusul);
 }
 
-if (btnTutupRincian) {
-  btnTutupRincian.addEventListener('click', () => {
-    fakturAktifRincian = null;
-    panelRincian.style.display = 'none';
-  });
-}
+btnTutupRincian.addEventListener('click', () => {
+  fakturAktifRincian = null;
+  panelRincian.style.display = 'none';
+});
 
 function getBarangTerpilih() {
   return daftarBarang.find((b) => String(b.id) === String(barangIdInput.value)) || null;
@@ -209,9 +208,10 @@ function renderHasilPencarian(keyword = '') {
   const matches = daftarBarang
     .filter((b) => {
       if (!q) return true;
-      const kode = (b.kode_barang || '').toLowerCase();
-      const nama = (b.nama_barang || '').toLowerCase();
-      return kode.includes(q) || nama.includes(q);
+      return (
+        (b.kode_barang || '').toLowerCase().includes(q) ||
+        (b.nama_barang || '').toLowerCase().includes(q)
+      );
     })
     .slice(0, 30);
 
@@ -246,10 +246,7 @@ function renderHasilPencarian(keyword = '') {
   hasilCariEl.classList.add('open');
 }
 
-cariBarangInput.addEventListener('focus', () => {
-  renderHasilPencarian(cariBarangInput.value);
-});
-
+cariBarangInput.addEventListener('focus', () => renderHasilPencarian(cariBarangInput.value));
 cariBarangInput.addEventListener('input', () => {
   barangIdInput.value = '';
   if (infoBarangTerpilih) infoBarangTerpilih.textContent = 'Pilih barang dari hasil ketikan';
@@ -262,15 +259,11 @@ hasilCariEl.addEventListener('click', (e) => {
   const itemEl = e.target.closest('.search-item[data-barang-id]');
   if (!itemEl) return;
   const barang = daftarBarang.find((b) => String(b.id) === String(itemEl.dataset.barangId));
-  if (barang) {
-    pilihBarangDariSearch(barang);
-  }
+  if (barang) pilihBarangDariSearch(barang);
 });
 
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.search-box-wrap')) {
-    hasilCariEl.classList.remove('open');
-  }
+  if (!e.target.closest('.search-box-wrap')) hasilCariEl.classList.remove('open');
 });
 
 function isiHargaOtomatisDariBarang() {
@@ -327,28 +320,17 @@ function validasiFileLampiran(file) {
   if (!file) return null;
   const namaLower = file.name.toLowerCase();
   const validExt =
-    namaLower.endsWith('.pdf') ||
-    namaLower.endsWith('.jpg') ||
-    namaLower.endsWith('.jpeg');
+    namaLower.endsWith('.pdf') || namaLower.endsWith('.jpg') || namaLower.endsWith('.jpeg');
   const validMime = file.type === 'application/pdf' || file.type === 'image/jpeg';
-
-  if (!validExt && !validMime) {
-    return 'File lampiran harus berformat PDF atau JPG.';
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    return 'Ukuran file lampiran maksimal 10 MB.';
-  }
+  if (!validExt && !validMime) return 'File lampiran harus berformat PDF atau JPG.';
+  if (file.size > 10 * 1024 * 1024) return 'Ukuran file lampiran maksimal 10 MB.';
   return null;
 }
 
 function fileKeBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      const hasil = String(reader.result || '');
-      const base64 = hasil.split(',')[1] || '';
-      resolve(base64);
-    };
+    reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
     reader.onerror = () => reject(new Error('Gagal membaca file lampiran.'));
     reader.readAsDataURL(file);
   });
@@ -374,9 +356,7 @@ async function uploadLampiranKeDrive(file, noFaktur) {
   });
 
   const json = await res.json();
-  if (!json.ok) {
-    throw new Error(json.error || 'Gagal mengupload file ke Google Drive.');
-  }
+  if (!json.ok) throw new Error(json.error || 'Gagal mengupload file ke Google Drive.');
   return json;
 }
 
@@ -419,9 +399,7 @@ function renderKeranjang() {
         <td>${formatRupiah(item.harga_beli)}</td>
         <td>${formatRupiah(item.harga_beli_per_pcs)}</td>
         <td>${formatRupiah(item.subtotal)}</td>
-        <td>
-          <button class="btn-sm btn-hapus" type="button" data-hapus-idx="${idx}">Hapus</button>
-        </td>
+        <td><button class="btn-sm btn-hapus" type="button" data-hapus-idx="${idx}">Hapus</button></td>
       </tr>
     `
     )
@@ -479,8 +457,7 @@ btnTambahItem.addEventListener('click', () => {
 tbodyKeranjang.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-hapus-idx]');
   if (!btn) return;
-  const idx = Number(btn.dataset.hapusIdx);
-  keranjang.splice(idx, 1);
+  keranjang.splice(Number(btn.dataset.hapusIdx), 1);
   renderKeranjang();
 });
 
@@ -509,9 +486,7 @@ function gabungkanRiwayatPerFaktur(rows) {
       existing.ids.push(r.id);
       existing.total_tagihan += Number(r.total_tagihan || 0);
       existing.total_dibayar += Number(r.total_dibayar || 0);
-      if (r.tanggal_beli > existing.tanggal_beli) {
-        existing.tanggal_beli = r.tanggal_beli;
-      }
+      if (r.tanggal_beli > existing.tanggal_beli) existing.tanggal_beli = r.tanggal_beli;
       if (!existing.lampiran_drive_url && r.lampiran_drive_url) {
         existing.lampiran_drive_url = r.lampiran_drive_url;
         existing.lampiran_nama_file = r.lampiran_nama_file || '';
@@ -530,6 +505,139 @@ function gabungkanRiwayatPerFaktur(rows) {
     return item;
   });
 }
+
+function sinkronDropdownFilterSuplier() {
+  if (!filterSuplierEl) return;
+  const prev = filterSuplierEl.value;
+  const namaSet = new Set(
+    daftarSuplier.map((s) => String(s.nama_suplier || '').trim()).filter(Boolean)
+  );
+  for (const r of riwayatTergabung) {
+    if (r.nama_suplier && r.nama_suplier !== '-') namaSet.add(r.nama_suplier.trim());
+  }
+  const sorted = [...namaSet].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+
+  filterSuplierEl.innerHTML =
+    '<option value="">Semua</option>' +
+    sorted.map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+
+  if (prev && sorted.includes(prev)) filterSuplierEl.value = prev;
+}
+
+function updateSortHeaderUI() {
+  const tArrow = sortRiwayat.tanggalDir === 'asc' ? '▲' : '▼';
+  const sArrow = sortRiwayat.suplierDir === 'asc' ? '▲' : '▼';
+  if (thSortTanggal) thSortTanggal.textContent = `Tanggal ${tArrow}`;
+  if (thSortSuplier) thSortSuplier.textContent = `Suplier ${sArrow}`;
+  if (infoSortRiwayat) {
+    infoSortRiwayat.textContent =
+      sortRiwayat.primary === 'tanggal'
+        ? `Sort: Tgl ${tArrow} → Suplier ${sArrow}`
+        : `Sort: Suplier ${sArrow} → Tgl ${tArrow}`;
+  }
+}
+
+function renderRiwayatDGV() {
+  updateSortHeaderUI();
+
+  if (riwayatTergabung.length === 0) {
+    tbodyRiwayat.innerHTML = `<tr><td colspan="8">Belum ada nota pembelian.</td></tr>`;
+    updateRingkasan();
+    return;
+  }
+
+  const dari = filterDariEl?.value || '';
+  const sampai = filterSampaiEl?.value || '';
+  const supFilter = (filterSuplierEl?.value || '').trim().toLowerCase();
+
+  const filtered = riwayatTergabung.filter((r) => {
+    const tgl = String(r.tanggal_beli || '').slice(0, 10);
+    const sup = String(r.nama_suplier || '').trim().toLowerCase();
+    if (dari && (!tgl || tgl < dari)) return false;
+    if (sampai && (!tgl || tgl > sampai)) return false;
+    if (supFilter && sup !== supFilter) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    const tA = new Date(`${String(a.tanggal_beli || '').slice(0, 10)}T00:00:00`).getTime() || 0;
+    const tB = new Date(`${String(b.tanggal_beli || '').slice(0, 10)}T00:00:00`).getTime() || 0;
+    const cmpT = (tA - tB) * (sortRiwayat.tanggalDir === 'asc' ? 1 : -1);
+    const cmpS =
+      String(a.nama_suplier || '').localeCompare(String(b.nama_suplier || ''), 'id', {
+        sensitivity: 'base',
+      }) * (sortRiwayat.suplierDir === 'asc' ? 1 : -1);
+
+    return sortRiwayat.primary === 'tanggal'
+      ? cmpT !== 0 ? cmpT : cmpS
+      : cmpS !== 0 ? cmpS : cmpT;
+  });
+
+  if (filtered.length === 0) {
+    tbodyRiwayat.innerHTML = `<tr><td colspan="8">Tidak ada nota pembelian yang sesuai filter.</td></tr>`;
+    updateRingkasan();
+    return;
+  }
+
+  tbodyRiwayat.innerHTML = filtered
+    .map((r) => {
+      const totalTagihan = Number(r.total_tagihan || 0);
+      const totalDibayar = Number(r.total_dibayar || 0);
+      const sisaHutang = Math.max(0, totalTagihan - totalDibayar);
+      const tombolLampiran = r.lampiran_drive_url
+        ? `<a class="btn-sm btn-detail" href="${r.lampiran_drive_url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Lihat Nota</a>`
+        : '';
+
+      return `
+        <tr data-key="${r.key}" style="cursor:pointer;">
+          <td>${r.tanggal_beli}</td>
+          <td><strong>${r.no_faktur || '-'}</strong></td>
+          <td>${r.nama_suplier}</td>
+          <td>${formatRupiah(totalTagihan)}</td>
+          <td>${formatRupiah(totalDibayar)}</td>
+          <td>${formatRupiah(sisaHutang)}</td>
+          <td>${formatStatusBayar(r.status_pembayaran)}</td>
+          <td class="aksi">
+            <button class="btn-sm btn-detail" type="button" data-aksi="rincian" data-key="${r.key}">Rincian</button>
+            <button class="btn-sm btn-susul" type="button" data-aksi="susul" data-key="${r.key}">+ Susul Item</button>
+            <button class="btn-sm btn-hapus" type="button" data-aksi="hapus" data-key="${r.key}">Hapus</button>
+            ${tombolLampiran}
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  updateRingkasan();
+}
+
+thSortTanggal?.addEventListener('click', () => {
+  if (sortRiwayat.primary === 'tanggal') {
+    sortRiwayat.tanggalDir = sortRiwayat.tanggalDir === 'desc' ? 'asc' : 'desc';
+  } else {
+    sortRiwayat.primary = 'tanggal';
+  }
+  renderRiwayatDGV();
+});
+
+thSortSuplier?.addEventListener('click', () => {
+  if (sortRiwayat.primary === 'suplier') {
+    sortRiwayat.suplierDir = sortRiwayat.suplierDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortRiwayat.primary = 'suplier';
+  }
+  renderRiwayatDGV();
+});
+
+filterDariEl?.addEventListener('change', renderRiwayatDGV);
+filterSampaiEl?.addEventListener('change', renderRiwayatDGV);
+filterSuplierEl?.addEventListener('change', renderRiwayatDGV);
+btnResetFilterEl?.addEventListener('click', () => {
+  if (filterDariEl) filterDariEl.value = '';
+  if (filterSampaiEl) filterSampaiEl.value = '';
+  if (filterSuplierEl) filterSuplierEl.value = '';
+  renderRiwayatDGV();
+});
 
 async function muatRincianFaktur(fakturGroup) {
   if (!fakturGroup) return;
@@ -653,7 +761,7 @@ async function hapusFakturPembelian(fakturGroup) {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: currentUser?.id || null,
+      dihapus_oleh: user?.id || null,
     })
     .in('pembelian_id', fakturGroup.ids);
 
@@ -675,7 +783,7 @@ async function hapusFakturPembelian(fakturGroup) {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: currentUser?.id || null,
+      dihapus_oleh: user?.id || null,
     })
     .in('id', fakturGroup.ids);
 
@@ -732,8 +840,7 @@ tbodyRincian.addEventListener('click', async (e) => {
 
   const detailId = btn.dataset.hapusDetail;
   const pembelianId = btn.dataset.pembelianId;
-  const yakin = confirm('Hapus item ini dari faktur?');
-  if (!yakin) return;
+  if (!confirm('Hapus item ini dari faktur?')) return;
 
   btn.disabled = true;
   tampilPesan('');
@@ -743,7 +850,7 @@ tbodyRincian.addEventListener('click', async (e) => {
     .update({
       is_dihapus: true,
       dihapus_pada: new Date().toISOString(),
-      dihapus_oleh: currentUser?.id || null,
+      dihapus_oleh: user?.id || null,
     })
     .eq('id', detailId);
 
@@ -773,18 +880,11 @@ tbodyRincian.addEventListener('click', async (e) => {
     const pRow = riwayatRaw.find((r) => r.id === pembelianId);
     const dibayar = Number(pRow?.total_dibayar || 0);
     const statusBaru =
-      totalBaru <= 0 || dibayar >= totalBaru
-        ? 'lunas'
-        : dibayar > 0
-          ? 'dicicil'
-          : 'belum_lunas';
+      totalBaru <= 0 || dibayar >= totalBaru ? 'lunas' : dibayar > 0 ? 'dicicil' : 'belum_lunas';
 
     await supabase
       .from('pembelian')
-      .update({
-        total_tagihan: totalBaru,
-        status_pembayaran: statusBaru,
-      })
+      .update({ total_tagihan: totalBaru, status_pembayaran: statusBaru })
       .eq('id', pembelianId);
   }
 
@@ -804,14 +904,8 @@ async function muatMaster() {
       .from('daftar_suplier')
       .select('id, nama_suplier, is_dihapus')
       .order('nama_suplier', { ascending: true }),
-    supabase
-      .from('stok_barang')
-      .select('*')
-      .order('nama_barang', { ascending: true }),
+    supabase.from('stok_barang').select('*').order('nama_barang', { ascending: true }),
   ]);
-
-  if (resSuplier.error) throw new Error('Gagal memuat suplier: ' + resSuplier.error.message);
-  if (resBarang.error) throw new Error('Gagal memuat barang: ' + resBarang.error.message);
 
   daftarSuplier = (resSuplier.data || []).filter((s) => s.is_dihapus !== true);
   daftarBarang = (resBarang.data || []).filter((b) => b.is_dihapus !== true);
@@ -820,10 +914,9 @@ async function muatMaster() {
   suplierSelect.innerHTML =
     `<option value="">-- Pilih Suplier --</option>` +
     daftarSuplier.map((s) => `<option value="${s.id}">${s.nama_suplier}</option>`).join('');
-  if (suplierSebelumnya) {
-    suplierSelect.value = suplierSebelumnya;
-  }
+  if (suplierSebelumnya) suplierSelect.value = suplierSebelumnya;
 
+  sinkronDropdownFilterSuplier();
   sinkronDropdownSatuanBarang(getBarangTerpilih());
   updatePreviewItem();
 }
@@ -845,42 +938,8 @@ async function muatRiwayat() {
   riwayatRaw = (data || []).filter((r) => r.is_dihapus !== true);
   riwayatTergabung = gabungkanRiwayatPerFaktur(riwayatRaw);
 
-  if (riwayatTergabung.length === 0) {
-    tbodyRiwayat.innerHTML = `<tr><td colspan="8">Belum ada nota pembelian.</td></tr>`;
-    updateRingkasan();
-    return;
-  }
-
-  tbodyRiwayat.innerHTML = riwayatTergabung
-    .map((r) => {
-      const totalTagihan = Number(r.total_tagihan || 0);
-      const totalDibayar = Number(r.total_dibayar || 0);
-      const sisaHutang = Math.max(0, totalTagihan - totalDibayar);
-      const tombolLampiran = r.lampiran_drive_url
-        ? `<a class="btn-sm btn-detail" href="${r.lampiran_drive_url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Lihat Nota</a>`
-        : '';
-
-      return `
-        <tr data-key="${r.key}" style="cursor:pointer;">
-          <td>${r.tanggal_beli}</td>
-          <td><strong>${r.no_faktur || '-'}</strong></td>
-          <td>${r.nama_suplier}</td>
-          <td>${formatRupiah(totalTagihan)}</td>
-          <td>${formatRupiah(totalDibayar)}</td>
-          <td>${formatRupiah(sisaHutang)}</td>
-          <td>${formatStatusBayar(r.status_pembayaran)}</td>
-          <td class="aksi">
-            <button class="btn-sm btn-detail" type="button" data-aksi="rincian" data-key="${r.key}">Rincian</button>
-            <button class="btn-sm btn-susul" type="button" data-aksi="susul" data-key="${r.key}">+ Susul Item</button>
-            <button class="btn-sm btn-hapus" type="button" data-aksi="hapus" data-key="${r.key}">Hapus</button>
-            ${tombolLampiran}
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  updateRingkasan();
+  sinkronDropdownFilterSuplier();
+  renderRiwayatDGV();
 }
 
 form.addEventListener('submit', async (e) => {
@@ -993,17 +1052,5 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-(async () => {
-  try {
-    currentUser = await wajibLogin();
-    if (currentUser && elInfoUser) {
-      elInfoUser.textContent = currentUser.email;
-    }
-    await Promise.all([muatMaster(), muatRiwayat()]);
-  } catch (err) {
-    console.error(err);
-    if (elInfoUser) elInfoUser.textContent = 'Gagal memuat user';
-    tbodyRiwayat.innerHTML = `<tr><td colspan="8">Error: ${err.message || 'Gagal memuat data'}</td></tr>`;
-    tampilPesan(err.message || 'Terjadi kesalahan saat memuat halaman.', true);
-  }
-})();
+await muatMaster();
+await muatRiwayat();
