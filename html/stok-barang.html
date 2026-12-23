@@ -114,6 +114,37 @@
       border-radius: 8px;
       font-size: 14px;
     }
+    input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .suggest-wrap { position: relative; }
+    .suggest-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 40;
+      display: none;
+    }
+    .suggest-list.open { display: block; }
+    .suggest-item {
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .suggest-item:last-child { border-bottom: 0; }
+    .suggest-item:hover, .suggest-item.active { background: #eff6ff; color: #1d4ed8; }
+
     .btn-primary {
       padding: 9px 16px;
       border: 0;
@@ -206,20 +237,48 @@
                 <label for="kode-barang">Kode Barang</label>
                 <input id="kode-barang" type="text" placeholder="BRG-0001" />
               </div>
-              <div>
+
+              <div class="suggest-wrap">
                 <label for="nama-barang">Nama Barang *</label>
-                <input id="nama-barang" type="text" required placeholder="Garam Meja / Terigu / Minyak" />
+                <input
+                  id="nama-barang"
+                  type="text"
+                  list="list-nama-barang"
+                  autocomplete="off"
+                  required
+                  placeholder="Garam Meja / Terigu / Minyak"
+                />
+                <datalist id="list-nama-barang"></datalist>
+                <span class="hint">Ketik untuk memilih sugesti nama barang</span>
               </div>
-              <div>
+
+              <div class="suggest-wrap">
                 <label for="satuan">Satuan Dasar</label>
-                <input id="satuan" type="text" value="Pcs" placeholder="Pcs, kg, mili, liter" />
+                <input
+                  id="satuan"
+                  type="text"
+                  list="list-satuan-dasar"
+                  autocomplete="off"
+                  value="Pcs"
+                  placeholder="Pcs, kg, mili, liter"
+                />
+                <datalist id="list-satuan-dasar"></datalist>
                 <span class="hint">Satuan dasar: Pcs, kg, mili, liter, dll.</span>
               </div>
-              <div>
+
+              <div class="suggest-wrap">
                 <label for="satuan-besar">Satuan Besar / Banyak</label>
-                <input id="satuan-besar" type="text" placeholder="pak, karung, karton, box" />
+                <input
+                  id="satuan-besar"
+                  type="text"
+                  list="list-satuan-besar"
+                  autocomplete="off"
+                  placeholder="pak, karung, karton, box"
+                />
+                <datalist id="list-satuan-besar"></datalist>
                 <span class="hint">Kosongkan bila tidak ada satuan besar</span>
               </div>
+
               <div>
                 <label for="isi-per-box">Isi per Satuan Besar</label>
                 <input id="isi-per-box" type="number" min="1" step="any" value="1" />
@@ -282,6 +341,33 @@
   <script>
     const sidebar = document.getElementById('sidebar');
     document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
+
+    function isiDatalist(elementId, daftar = []) {
+      const datalist = document.getElementById(elementId);
+      if (!datalist) return;
+
+      const unik = [...new Set(
+        (daftar || [])
+          .map((item) => String(item || '').trim())
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, 'id'));
+
+      datalist.innerHTML = unik
+        .map((val) => `<option value="${val.replace(/"/g, '&quot;')}"></option>`)
+        .join('');
+    }
+
+    // Helper global untuk dipanggil dari ../js/stok-barang.js
+    // Contoh: window.setSuggestStokBarang(dataStok)
+    window.setSuggestNamaBarang = (daftar = []) => isiDatalist('list-nama-barang', daftar);
+    window.setSuggestSatuanDasar = (daftar = []) => isiDatalist('list-satuan-dasar', daftar);
+    window.setSuggestSatuanBesar = (daftar = []) => isiDatalist('list-satuan-besar', daftar);
+
+    window.setSuggestStokBarang = function setSuggestStokBarang(rows = []) {
+      isiDatalist('list-nama-barang', rows.map((r) => r.nama_barang));
+      isiDatalist('list-satuan-dasar', rows.map((r) => r.satuan));
+      isiDatalist('list-satuan-besar', rows.map((r) => r.satuan_besar));
+    };
   </script>
   <script type="module" src="../js/stok-barang.js"></script>
 </body>
