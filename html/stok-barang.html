@@ -99,6 +99,35 @@
     }
     h2 { margin: 0 0 14px; font-size: 17px; }
 
+    .dgv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .dgv-head h2 { margin: 0; }
+    .dgv-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #475569;
+    }
+    .btn-reset-filter {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-reset-filter:hover { background: #e2e8f0; }
+
     .form-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
@@ -141,7 +170,11 @@
       font-size: 13px;
       cursor: pointer;
       border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
     }
+    .suggest-item small { color: #64748b; font-size: 11px; white-space: nowrap; }
     .suggest-item:last-child { border-bottom: 0; }
     .suggest-item:hover, .suggest-item.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
 
@@ -240,9 +273,9 @@
 
               <div class="suggest-wrap">
                 <label for="nama-barang">Nama Barang *</label>
-                <input id="nama-barang" type="text" autocomplete="off" required placeholder="Garam Meja / Terigu / Minyak" />
+                <input id="nama-barang" type="text" autocomplete="off" required placeholder="Ketik nama / kode untuk sugesti & filter DGV..." />
                 <div id="suggest-nama-barang" class="suggest-list" role="listbox"></div>
-                <span class="hint">Ketik untuk memilih sugesti dari stok_barang.nama_barang</span>
+                <span class="hint">Ketik beberapa huruf: sugesti muncul &amp; DGV otomatis terfilter</span>
               </div>
 
               <div class="suggest-wrap">
@@ -290,8 +323,14 @@
           </form>
         </section>
 
-        <section class="box">
-          <h2>Daftar Stok Barang Aktif</h2>
+        <section id="panel-dgv-barang" class="box">
+          <div class="dgv-head">
+            <h2>Daftar Stok Barang Aktif</h2>
+            <div class="dgv-controls">
+              <span id="info-filter-barang">Menampilkan semua barang</span>
+              <button id="btn-reset-filter-barang" class="btn-reset-filter" type="button">Reset Filter</button>
+            </div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -323,20 +362,165 @@
     document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
 
     const pools = {
+      barangMeta: [], // { kode, nama, satuanDasar, satuanBesar }
       nama: [],
       satuanDasar: [],
       satuanBesar: [],
     };
+
+    const namaInput = document.getElementById('nama-barang');
+    const tbodyBarang = document.getElementById('tabel-barang');
+    const infoFilterBarang = document.getElementById('info-filter-barang');
+    const btnResetFilterBarang = document.getElementById('btn-reset-filter-barang');
+    const panelDgvBarang = document.getElementById('panel-dgv-barang');
+
+    let isMutatingTable = false;
+    let filterRafId = null;
 
     function normalisasiUnik(arr = []) {
       return [...new Set(
         (arr || [])
           .map((v) => String(v || '').trim())
           .filter((v) => v && v !== '-')
-      )].sort((a, b) => a.localeCompare(b, 'id'));
+      )].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
     }
 
-    function bindSuggest(inputId, listId, poolKey, { showAllOnFocus = false } = {}) {
+    function filterDgvByNamaBarang() {
+      filterRafId = null;
+      if (!tbodyBarang) return;
+
+      const q = (namaInput?.value || '').trim().toLowerCase();
+      const rows = [...tbodyBarang.children].filter((tr) => tr.dataset.emptyFilterRow !== '1');
+
+      if (!rows.length || (rows.length === 1 && rows[0].children.length === 1)) {
+        if (infoFilterBarang) infoFilterBarang.textContent = 'Menampilkan semua barang';
+        return;
+      }
+
+      let visibleCount = 0;
+      isMutatingTable = true;
+
+      rows.forEach((tr) => {
+        const cells = tr.children;
+        if (cells.length < 2) return;
+        const kode = String(cells[0].textContent || '').toLowerCase();
+        const nama = String(cells[1].textContent || '').toLowerCase();
+        const match = !q || nama.includes(q) || kode.includes(q);
+        tr.style.display = match ? '' : 'none';
+        if (match) visibleCount += 1;
+      });
+
+      let emptyRow = tbodyBarang.querySelector('tr[data-empty-filter-row="1"]');
+      if (visibleCount === 0) {
+        if (!emptyRow) {
+          emptyRow = document.createElement('tr');
+          emptyRow.dataset.emptyFilterRow = '1';
+          emptyRow.innerHTML = '<td colspan="10">Tidak ada barang yang cocok dengan ketikan.</td>';
+          tbodyBarang.appendChild(emptyRow);
+        }
+      } else if (emptyRow) {
+        emptyRow.remove();
+      }
+
+      isMutatingTable = false;
+
+      if (infoFilterBarang) {
+        infoFilterBarang.textContent = q
+          ? `Filter "${namaInput.value.trim()}": ${visibleCount} dari ${rows.length} barang`
+          : `Menampilkan ${rows.length} barang`;
+      }
+    }
+
+    function scheduleFilterDgv() {
+      if (filterRafId !== null) return;
+      filterRafId = requestAnimationFrame(filterDgvByNamaBarang);
+    }
+
+    function bindNamaBarangSuggest() {
+      const list = document.getElementById('suggest-nama-barang');
+      if (!namaInput || !list) return;
+
+      let activeIdx = -1;
+
+      function getMatches(keyword) {
+        const q = keyword.trim().toLowerCase();
+        if (pools.barangMeta.length) {
+          return pools.barangMeta
+            .filter((item) => !q || item.nama.toLowerCase().includes(q) || item.kode.toLowerCase().includes(q))
+            .slice(0, 30);
+        }
+        return pools.nama
+          .filter((nama) => !q || nama.toLowerCase().includes(q))
+          .slice(0, 30)
+          .map((nama) => ({ kode: '', nama }));
+      }
+
+      function render(items) {
+        activeIdx = -1;
+        if (!items.length) {
+          list.innerHTML = '';
+          list.classList.remove('open');
+          return;
+        }
+        list.innerHTML = items
+          .map((item, i) => {
+            const safeVal = item.nama.replace(/"/g, '&quot;');
+            const meta = item.kode ? `<small>${item.kode}</small>` : '';
+            return `<div class="suggest-item" role="option" data-idx="${i}" data-val="${safeVal}"><span>${item.nama}</span>${meta}</div>`;
+          })
+          .join('');
+        list.classList.add('open');
+      }
+
+      namaInput.addEventListener('input', () => {
+        render(getMatches(namaInput.value));
+        scheduleFilterDgv();
+      });
+
+      namaInput.addEventListener('focus', () => {
+        render(getMatches(namaInput.value));
+      });
+
+      namaInput.addEventListener('keydown', (e) => {
+        const els = [...list.querySelectorAll('.suggest-item')];
+        if (!list.classList.contains('open') || !els.length) return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % els.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + els.length) % els.length;
+        } else if (e.key === 'Enter' && activeIdx >= 0) {
+          e.preventDefault();
+          namaInput.value = els[activeIdx].dataset.val;
+          list.classList.remove('open');
+          scheduleFilterDgv();
+          panelDgvBarang?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        } else if (e.key === 'Escape') {
+          list.classList.remove('open');
+          return;
+        } else {
+          return;
+        }
+
+        els.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        els[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      });
+
+      list.addEventListener('mousedown', (e) => {
+        const item = e.target.closest('.suggest-item');
+        if (!item) return;
+        e.preventDefault();
+        namaInput.value = item.dataset.val;
+        list.classList.remove('open');
+        scheduleFilterDgv();
+        namaInput.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+
+    function bindSimpleSuggest(inputId, listId, poolKey) {
       const input = document.getElementById(inputId);
       const list = document.getElementById(listId);
       if (!input || !list) return;
@@ -352,7 +536,7 @@
         }
         list.innerHTML = items
           .slice(0, 30)
-          .map((val, i) => `<div class="suggest-item" role="option" data-idx="${i}" data-val="${val.replace(/"/g, '&quot;')}">${val}</div>`)
+          .map((val, i) => `<div class="suggest-item" role="option" data-idx="${i}" data-val="${val.replace(/"/g, '&quot;')}"><span>${val}</span></div>`)
           .join('');
         list.classList.add('open');
       }
@@ -367,9 +551,7 @@
       }
 
       input.addEventListener('input', () => filterAndOpen(false));
-      input.addEventListener('focus', () => {
-        if (showAllOnFocus || input.value.trim()) filterAndOpen(showAllOnFocus);
-      });
+      input.addEventListener('focus', () => filterAndOpen(true));
 
       input.addEventListener('keydown', (e) => {
         const els = [...list.querySelectorAll('.suggest-item')];
@@ -405,55 +587,79 @@
         list.classList.remove('open');
         input.dispatchEvent(new Event('change', { bubbles: true }));
       });
-
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('.suggest-wrap')) {
-          list.classList.remove('open');
-        }
-      });
     }
 
-    bindSuggest('nama-barang', 'suggest-nama-barang', 'nama', { showAllOnFocus: false });
-    bindSuggest('satuan', 'suggest-satuan-dasar', 'satuanDasar', { showAllOnFocus: true });
-    bindSuggest('satuan-besar', 'suggest-satuan-besar', 'satuanBesar', { showAllOnFocus: true });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.suggest-wrap')) {
+        document.querySelectorAll('.suggest-list.open').forEach((el) => el.classList.remove('open'));
+      }
+    });
 
-    // Sinkronisasi otomatis dari isi #tabel-barang setiap kali JS me-render ulang tabel
+    btnResetFilterBarang?.addEventListener('click', () => {
+      if (namaInput) namaInput.value = '';
+      scheduleFilterDgv();
+    });
+
+    bindNamaBarangSuggest();
+    bindSimpleSuggest('satuan', 'suggest-satuan-dasar', 'satuanDasar');
+    bindSimpleSuggest('satuan-besar', 'suggest-satuan-besar', 'satuanBesar');
+
     function sinkronDariTabel() {
-      const tbody = document.getElementById('tabel-barang');
-      if (!tbody) return;
+      if (!tbodyBarang) return;
 
+      const meta = [];
       const nama = [];
       const satuanDasar = [];
       const satuanBesar = [];
 
-      tbody.querySelectorAll('tr').forEach((tr) => {
-        const cells = tr.querySelectorAll('td');
-        if (cells.length < 4) return;
-        nama.push(cells[1].textContent);
-        satuanDasar.push(cells[2].textContent);
-        satuanBesar.push(cells[3].textContent);
-      });
+      for (const tr of tbodyBarang.children) {
+        if (tr.dataset.emptyFilterRow === '1') continue;
+        const cells = tr.children;
+        if (cells.length < 4) continue;
+        const kodeText = cells[0].textContent.trim();
+        const namaText = cells[1].textContent.trim();
+        const sdText = cells[2].textContent.trim();
+        const sbText = cells[3].textContent.trim();
 
-      if (nama.length) {
-        pools.nama = normalisasiUnik([...pools.nama, ...nama]);
-        pools.satuanDasar = normalisasiUnik([...pools.satuanDasar, ...satuanDasar]);
-        pools.satuanBesar = normalisasiUnik([...pools.satuanBesar, ...satuanBesar]);
+        if (namaText && namaText !== '-') {
+          meta.push({
+            kode: kodeText && kodeText !== '-' ? kodeText : '',
+            nama: namaText,
+          });
+          nama.push(namaText);
+        }
+        satuanDasar.push(sdText);
+        satuanBesar.push(sbText);
       }
+
+      if (meta.length) pools.barangMeta = meta;
+      if (nama.length) pools.nama = normalisasiUnik([...pools.nama, ...nama]);
+      if (satuanDasar.length) pools.satuanDasar = normalisasiUnik([...pools.satuanDasar, ...satuanDasar]);
+      if (satuanBesar.length) pools.satuanBesar = normalisasiUnik([...pools.satuanBesar, ...satuanBesar]);
     }
 
-    // Tetap dukung pemanggilan langsung dari ../js/stok-barang.js jika diperlukan
     window.setSuggestStokBarang = function setSuggestStokBarang(rows = []) {
-      pools.nama = normalisasiUnik((rows || []).map((r) => r.nama_barang));
-      pools.satuanDasar = normalisasiUnik((rows || []).map((r) => r.satuan));
-      pools.satuanBesar = normalisasiUnik((rows || []).map((r) => r.satuan_besar));
+      const cleanRows = (rows || []).filter((r) => r && r.nama_barang);
+      pools.barangMeta = cleanRows.map((r) => ({
+        kode: String(r.kode_barang || '').trim(),
+        nama: String(r.nama_barang || '').trim(),
+      }));
+      pools.nama = normalisasiUnik(cleanRows.map((r) => r.nama_barang));
+      pools.satuanDasar = normalisasiUnik(cleanRows.map((r) => r.satuan));
+      pools.satuanBesar = normalisasiUnik(cleanRows.map((r) => r.satuan_besar));
     };
 
-    const tbodyEl = document.getElementById('tabel-barang');
-    if (tbodyEl) {
-      const observer = new MutationObserver(() => sinkronDariTabel());
-      observer.observe(tbodyEl, { childList: true, subtree: true });
+    if (tbodyBarang) {
+      const observer = new MutationObserver(() => {
+        if (isMutatingTable) return;
+        sinkronDariTabel();
+        scheduleFilterDgv();
+      });
+      observer.observe(tbodyBarang, { childList: true, subtree: false });
     }
+
     sinkronDariTabel();
+    scheduleFilterDgv();
   </script>
   <script type="module" src="../js/stok-barang.js"></script>
 </body>
