@@ -129,10 +129,10 @@
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
       max-height: 220px;
       overflow-y: auto;
-      z-index: 40;
+      z-index: 50;
       display: none;
     }
     .suggest-list.open { display: block; }
@@ -143,7 +143,7 @@
       border-bottom: 1px solid #f1f5f9;
     }
     .suggest-item:last-child { border-bottom: 0; }
-    .suggest-item:hover, .suggest-item.active { background: #eff6ff; color: #1d4ed8; }
+    .suggest-item:hover, .suggest-item.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
 
     .btn-primary {
       padding: 9px 16px;
@@ -240,42 +240,22 @@
 
               <div class="suggest-wrap">
                 <label for="nama-barang">Nama Barang *</label>
-                <input
-                  id="nama-barang"
-                  type="text"
-                  list="list-nama-barang"
-                  autocomplete="off"
-                  required
-                  placeholder="Garam Meja / Terigu / Minyak"
-                />
-                <datalist id="list-nama-barang"></datalist>
-                <span class="hint">Ketik untuk memilih sugesti nama barang</span>
+                <input id="nama-barang" type="text" autocomplete="off" required placeholder="Garam Meja / Terigu / Minyak" />
+                <div id="suggest-nama-barang" class="suggest-list" role="listbox"></div>
+                <span class="hint">Ketik untuk memilih sugesti dari stok_barang.nama_barang</span>
               </div>
 
               <div class="suggest-wrap">
                 <label for="satuan">Satuan Dasar</label>
-                <input
-                  id="satuan"
-                  type="text"
-                  list="list-satuan-dasar"
-                  autocomplete="off"
-                  value="Pcs"
-                  placeholder="Pcs, kg, mili, liter"
-                />
-                <datalist id="list-satuan-dasar"></datalist>
+                <input id="satuan" type="text" autocomplete="off" value="Pcs" placeholder="Pcs, kg, mili, liter" />
+                <div id="suggest-satuan-dasar" class="suggest-list" role="listbox"></div>
                 <span class="hint">Satuan dasar: Pcs, kg, mili, liter, dll.</span>
               </div>
 
               <div class="suggest-wrap">
                 <label for="satuan-besar">Satuan Besar / Banyak</label>
-                <input
-                  id="satuan-besar"
-                  type="text"
-                  list="list-satuan-besar"
-                  autocomplete="off"
-                  placeholder="pak, karung, karton, box"
-                />
-                <datalist id="list-satuan-besar"></datalist>
+                <input id="satuan-besar" type="text" autocomplete="off" placeholder="pak, karung, karton, box" />
+                <div id="suggest-satuan-besar" class="suggest-list" role="listbox"></div>
                 <span class="hint">Kosongkan bila tidak ada satuan besar</span>
               </div>
 
@@ -342,32 +322,138 @@
     const sidebar = document.getElementById('sidebar');
     document.getElementById('btn-menu').addEventListener('click', () => sidebar.classList.toggle('open'));
 
-    function isiDatalist(elementId, daftar = []) {
-      const datalist = document.getElementById(elementId);
-      if (!datalist) return;
+    const pools = {
+      nama: [],
+      satuanDasar: [],
+      satuanBesar: [],
+    };
 
-      const unik = [...new Set(
-        (daftar || [])
-          .map((item) => String(item || '').trim())
-          .filter(Boolean)
+    function normalisasiUnik(arr = []) {
+      return [...new Set(
+        (arr || [])
+          .map((v) => String(v || '').trim())
+          .filter((v) => v && v !== '-')
       )].sort((a, b) => a.localeCompare(b, 'id'));
-
-      datalist.innerHTML = unik
-        .map((val) => `<option value="${val.replace(/"/g, '&quot;')}"></option>`)
-        .join('');
     }
 
-    // Helper global untuk dipanggil dari ../js/stok-barang.js
-    // Contoh: window.setSuggestStokBarang(dataStok)
-    window.setSuggestNamaBarang = (daftar = []) => isiDatalist('list-nama-barang', daftar);
-    window.setSuggestSatuanDasar = (daftar = []) => isiDatalist('list-satuan-dasar', daftar);
-    window.setSuggestSatuanBesar = (daftar = []) => isiDatalist('list-satuan-besar', daftar);
+    function bindSuggest(inputId, listId, poolKey, { showAllOnFocus = false } = {}) {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+      if (!input || !list) return;
 
+      let activeIdx = -1;
+
+      function render(items) {
+        activeIdx = -1;
+        if (!items.length) {
+          list.innerHTML = '';
+          list.classList.remove('open');
+          return;
+        }
+        list.innerHTML = items
+          .slice(0, 30)
+          .map((val, i) => `<div class="suggest-item" role="option" data-idx="${i}" data-val="${val.replace(/"/g, '&quot;')}">${val}</div>`)
+          .join('');
+        list.classList.add('open');
+      }
+
+      function filterAndOpen(forceAll = false) {
+        const q = input.value.trim().toLowerCase();
+        const source = pools[poolKey] || [];
+        const matches = (!q && forceAll)
+          ? source
+          : source.filter((item) => item.toLowerCase().includes(q));
+        render(matches);
+      }
+
+      input.addEventListener('input', () => filterAndOpen(false));
+      input.addEventListener('focus', () => {
+        if (showAllOnFocus || input.value.trim()) filterAndOpen(showAllOnFocus);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        const els = [...list.querySelectorAll('.suggest-item')];
+        if (!list.classList.contains('open') || !els.length) return;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % els.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + els.length) % els.length;
+        } else if (e.key === 'Enter' && activeIdx >= 0) {
+          e.preventDefault();
+          input.value = els[activeIdx].dataset.val;
+          list.classList.remove('open');
+          return;
+        } else if (e.key === 'Escape') {
+          list.classList.remove('open');
+          return;
+        } else {
+          return;
+        }
+
+        els.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        els[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      });
+
+      list.addEventListener('mousedown', (e) => {
+        const item = e.target.closest('.suggest-item');
+        if (!item) return;
+        e.preventDefault();
+        input.value = item.dataset.val;
+        list.classList.remove('open');
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.suggest-wrap')) {
+          list.classList.remove('open');
+        }
+      });
+    }
+
+    bindSuggest('nama-barang', 'suggest-nama-barang', 'nama', { showAllOnFocus: false });
+    bindSuggest('satuan', 'suggest-satuan-dasar', 'satuanDasar', { showAllOnFocus: true });
+    bindSuggest('satuan-besar', 'suggest-satuan-besar', 'satuanBesar', { showAllOnFocus: true });
+
+    // Sinkronisasi otomatis dari isi #tabel-barang setiap kali JS me-render ulang tabel
+    function sinkronDariTabel() {
+      const tbody = document.getElementById('tabel-barang');
+      if (!tbody) return;
+
+      const nama = [];
+      const satuanDasar = [];
+      const satuanBesar = [];
+
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        const cells = tr.querySelectorAll('td');
+        if (cells.length < 4) return;
+        nama.push(cells[1].textContent);
+        satuanDasar.push(cells[2].textContent);
+        satuanBesar.push(cells[3].textContent);
+      });
+
+      if (nama.length) {
+        pools.nama = normalisasiUnik([...pools.nama, ...nama]);
+        pools.satuanDasar = normalisasiUnik([...pools.satuanDasar, ...satuanDasar]);
+        pools.satuanBesar = normalisasiUnik([...pools.satuanBesar, ...satuanBesar]);
+      }
+    }
+
+    // Tetap dukung pemanggilan langsung dari ../js/stok-barang.js jika diperlukan
     window.setSuggestStokBarang = function setSuggestStokBarang(rows = []) {
-      isiDatalist('list-nama-barang', rows.map((r) => r.nama_barang));
-      isiDatalist('list-satuan-dasar', rows.map((r) => r.satuan));
-      isiDatalist('list-satuan-besar', rows.map((r) => r.satuan_besar));
+      pools.nama = normalisasiUnik((rows || []).map((r) => r.nama_barang));
+      pools.satuanDasar = normalisasiUnik((rows || []).map((r) => r.satuan));
+      pools.satuanBesar = normalisasiUnik((rows || []).map((r) => r.satuan_besar));
     };
+
+    const tbodyEl = document.getElementById('tabel-barang');
+    if (tbodyEl) {
+      const observer = new MutationObserver(() => sinkronDariTabel());
+      observer.observe(tbodyEl, { childList: true, subtree: true });
+    }
+    sinkronDariTabel();
   </script>
   <script type="module" src="../js/stok-barang.js"></script>
 </body>
